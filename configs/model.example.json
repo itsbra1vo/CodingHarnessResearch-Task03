@@ -2,5 +2,11 @@
   "provider": "anthropic",
   "model": "claude-sonnet-4-5",
   "api_key_env": "ANTHROPIC_API_KEY",
-  "max_tokens": 2048
+  "max_tokens": 2048,
+  "pricing_usd_per_million_tokens": {
+    "input": 3.0,
+    "cache_read": 0.3,
+    "cache_write": 3.75,
+    "output": 15.0
+  }
 }

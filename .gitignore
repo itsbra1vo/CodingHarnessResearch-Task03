@@ -3,3 +3,29 @@
 !.env.example
 __pycache__/
 *.py[cod]
+
+# Local Python environments
+.venv/
+venv/
+env/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Build and distribution artifacts
+build/
+dist/
+*.egg-info/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+runs/
+logs/experiments/
+.DS_Store
+Thumbs.db
