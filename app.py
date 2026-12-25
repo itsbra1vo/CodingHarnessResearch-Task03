@@ -66,6 +66,7 @@ def summary_frame(records: list[dict[str, Any]]) -> pd.DataFrame:
         rows.append({
             "Cấu hình": LABELS[config], "Số lượt": len(subset), "Có response": responses,
             "Test pass": f"{completed}/{len(subset)}" if subset else "—",
+            "Hoàn tất": completed,
             "Cache hit rate": sum(hit_rates) / len(hit_rates) if hit_rates else None,
             "Chi phí (USD)": sum(costs) if costs else None,
             "Độ trễ TB (ms)": sum(latencies) / len(latencies) if latencies else None,
@@ -127,8 +128,8 @@ st.dataframe(summary, use_container_width=True, hide_index=True,
 left, right = st.columns(2)
 with left:
     st.markdown("**Lượt chạy và hoàn tất**")
-    chart = summary.set_index("Cấu hình")[["Số lượt"]]
-    st.bar_chart(chart)
+    chart = summary.set_index("Cấu hình")[["Số lượt", "Hoàn tất"]]
+    st.bar_chart(chart, horizontal=True, stack=False, sort=False)
 with right:
     st.markdown("**Cache hit rate**")
     cache_chart = summary.dropna(subset=["Cache hit rate"]).set_index("Cấu hình")[["Cache hit rate"]]
