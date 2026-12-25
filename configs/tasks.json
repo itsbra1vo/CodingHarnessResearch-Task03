@@ -1,0 +1,14 @@
+{
+  "cart_total_bug": {
+    "workspace": "tasks/cart_total_bug",
+    "task": "Fix cart_total so each unit price is multiplied by its quantity."
+  },
+  "discount_total_bug": {
+    "workspace": "tasks/discount_total_bug",
+    "task": "Fix discounted_total so the discount percentage is applied to the subtotal and the returned amount is rounded to two decimal places."
+  },
+  "inventory_available_bug": {
+    "workspace": "tasks/inventory_available_bug",
+    "task": "Fix available_units so it returns stock minus reserved units, never less than zero."
+  }
+}

@@ -1,54 +1,78 @@
-# CodingHarnessResearch-Task03
+﻿# Cache-aware Mini Harness
 
-**Cache-aware Mini Harness** là một coding agent thu nhỏ, dùng để đo xem cách lắp ráp context ảnh hưởng thế nào đến hiệu quả prompt caching.
+Mini harness nghiên cứu cách bố trí context của coding agent ảnh hưởng đến prompt caching, chi phí, độ trễ và kết quả test. Harness gọi Claude API, chạy một task sửa bug trong workspace riêng, lưu transcript/usage/diff và trình bày log bằng dashboard Streamlit.
 
-Agent có thể đọc file, sửa file và chạy test, trong đó từng chiến lược như thứ tự tool, vị trí nội dung động hay cách cắt lịch sử đều bật/tắt được. Chạy cùng một task với các cấu hình khác nhau, dashboard sẽ so sánh cache hit rate, chi phí, độ trễ và tỷ lệ hoàn thành.
+> **Trạng thái kết quả hiện tại:** ma trận 5 cấu hình × 3 task × 3 lần lặp đã tạo 45 lượt thử. Cả 45 request đều bị API từ chối trước khi có response vì tài khoản Anthropic hết credit. Chưa có số liệu hiệu năng hay task hoàn tất; không suy ra cấu hình nào tốt hơn.
 
-**Giá trị chính:** cho thấy bằng số liệu quyết định thiết kế nào giúp tiết kiệm chi phí mà vẫn giữ được chất lượng của agent.
+## Cài đặt
 
-## Phát biểu bài toán
-Cho một coding task và một cấu hình lắp ráp context, hãy chạy agent và đo xem cấu hình đó ảnh hưởng thế nào đến cache, chi phí và chất lượng.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirement.txt
+Copy-Item .env.example .env
+```
 
-## Input
+Điền `ANTHROPIC_API_KEY` vào `.env` trên máy chạy. Không commit hoặc chia sẻ file `.env`.
 
-| Input | Nội dung | Ví dụ |
-|---|---|---|
-| Task | Yêu cầu bằng ngôn ngữ tự nhiên | "Sửa lỗi để test `test_cart_total` pass" |
-| Repo mẫu | Mã nguồn kèm test | Project Python nhỏ có lỗi cài sẵn |
-| Project rules | File quy tắc của dự án | `AGENTS.md` |
-| Cấu hình | Trạng thái các công tắc | `cache=on, timestamp=end, tool_order=fixed, history=append` |
-| Tham số chạy | Model, TTL, số lần lặp, số lượt tối đa | TTL 5 phút, lặp 3 lần |
+## Chạy agent và thí nghiệm
 
-## Output
+```powershell
+# Chạy agent trực tiếp trên một task
+python -m harness.agent --task "Fix cart total to multiply unit price by quantity." --workspace tasks/cart_total_bug --max-turns 8
 
-| Output | Nội dung |
-|---|---|
-| Kết quả task | Diff mã nguồn, test pass hay fail |
-| Log từng lượt | Input token, cache read, cache write, output token, độ trễ |
-| Chỉ số tổng hợp | Hit rate, tổng chi phí, thời gian, số lượt |
-| Báo cáo so sánh | Bảng và biểu đồ giữa các cấu hình |
+# Chạy task/config mặc định để kiểm tra một lượt
+python -m harness.runner
 
-## Giải pháp
+# Chạy ma trận đầy đủ: task × cấu hình × số lần lặp
+python -m harness.runner --all --iterations 3
+```
 
-**1. Agent loop.** Gọi Claude API, thực thi tool mà model yêu cầu, gửi kết quả lại, dừng khi model báo xong hoặc hết số lượt. Sau đó harness tự chạy test để chấm.
+Mỗi lượt thí nghiệm dùng workspace riêng dưới `runs/<run_id>/workspace`; log JSON được lưu dưới `logs/experiments/`. Có thể chọn task và cấu hình với `--task` và `--experiment`. Xem danh sách task/cấu hình tại `configs/tasks.json` và `configs/experiments.json`.
 
-**2. Context builder.** Một hàm nhận `(cấu hình, lịch sử)` và trả về request, xếp phần ổn định trước:
+## Xem dashboard
 
-`tools → system → project rules → lịch sử → tin nhắn mới`
+```powershell
+python -m streamlit run app.py
+```
 
-Mỗi công tắc chỉ thay đổi hàm này, agent loop giữ nguyên. Nhờ vậy khác biệt đo được là do cách lắp context.
+Dashboard đọc log cục bộ, hỗ trợ tổng hợp cấu hình, xem lỗi, replay transcript đã lưu và so sánh diff. Dashboard không gọi API. Lượt bị lỗi trước response có thể không có transcript hoặc usage; các chỉ số tương ứng là N/A, không phải số đo bằng 0.
 
-**3. Metrics collector.** Đọc `usage` của mỗi response, tính:
-- `hit rate = cache_read / (cache_read + cache_write + input)`
-- `chi phí = tổng (số token mỗi loại × đơn giá tương ứng)`
+## Thiết kế thí nghiệm
 
-**4. Experiment runner.** Chạy mọi tổ hợp task × cấu hình × số lần lặp. Mỗi lần chạy dùng repo sạch và `run_id` riêng để không hưởng cache của lần trước.
+Baseline và A–D thay đổi cách bật cache, vị trí timestamp, thứ tự tool hoặc cắt output tool cũ. Runner giữ task cố định trong từng so sánh để quan sát tác động lên cache, chi phí, thời gian và tỷ lệ test pass. Chi tiết kết quả và trạng thái hiện tại ở [docs/experiment-results.md](docs/experiment-results.md).
 
-**5. Dashboard.** Dùng Streamlit đọc log, so từng cấu hình với baseline.
+## Cấu trúc repo
 
-## Tiêu chí thành công
-- Agent giải được ít nhất các task mẫu ở cấu hình baseline.
-- Chạy được 5 cấu hình và 3 task chỉ bằng một lệnh.
-- Giải thích được vì sao mỗi cấu hình tốn hơn hoặc rẻ hơn baseline.
+```text
+README.md
+.env.example              Mẫu cấu hình biến môi trường
+requirement.txt           Dependencies Python
+harness/                 Agent loop, runner, tools, context và metrics
+configs/                 Task registry, experiment variants và model pricing mẫu
+tasks/                   Bug Python mẫu cùng tests
+docs/
+  product-overview.md    Giới thiệu sản phẩm
+  problem.md             Bài toán, phạm vi và trạng thái hiện tại
+  architecture.md        Sơ đồ luồng hệ thống bằng Mermaid
+  experiment-results.md  Kết quả và cách diễn giải log
+  presentation.md        Slide và lời dẫn
+  guides/                Hướng dẫn theo từng bước
+demo/                    Runbook demo
+```
 
-Với 5 cấu hình × 3 task × 3 lần lặp là 45 lượt chạy, nên hãy chạy thử một task trước để ước lượng tiền API.
+## Giới hạn cần trình bày
+
+- Bộ task và số lần lặp hiện nhỏ; kết quả chỉ mang tính minh họa, chưa đủ để khái quát hóa.
+- Mini harness có agent loop và bộ tool đơn giản, không đại diện đầy đủ cho coding agent thực tế, vốn có thể có planner, sandbox, điều phối tool và chính sách context phức tạp hơn.
+- Số liệu usage/cache và chi phí hiện gắn với Claude API cùng cách tính giá được cấu hình; không mặc định đại diện cho nhà cung cấp hoặc model khác.
+- Bộ log hiện tại không có request nào nhận response do lỗi credit. Vì vậy cache hit, chi phí, latency và tỷ lệ hoàn thành hiện chưa đo được.
+
+## Tài liệu trình bày và demo
+
+- [Giới thiệu sản phẩm](docs/product-overview.md)
+- [Bài toán và phạm vi](docs/problem.md)
+- [Slide và lời dẫn video](docs/presentation.md)
+- [Runbook demo](demo/demo.md)
+- [Hướng dẫn](docs/guides/step-1-preparation.md) · [agent loop](docs/guides/step-2-agent-loop.md) · [context & metrics](docs/guides/step-3-context-metrics.md) · [runner](docs/guides/step-5-experiment-runner.md) · [dashboard](docs/guides/step-7-dashboard-demo.md)
+- [Sơ đồ kiến trúc và luồng xử lý](docs/architecture.md)

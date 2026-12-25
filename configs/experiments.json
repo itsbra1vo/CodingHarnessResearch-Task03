@@ -1,0 +1,7 @@
+﻿{
+  "baseline": {"cache": true, "timestamp_position": "end", "tool_order": "fixed", "trim_old_tool_outputs": false},
+  "A": {"cache": false, "timestamp_position": "end", "tool_order": "fixed", "trim_old_tool_outputs": false},
+  "B": {"cache": true, "timestamp_position": "start", "tool_order": "fixed", "trim_old_tool_outputs": false},
+  "C": {"cache": true, "timestamp_position": "end", "tool_order": "reverse", "trim_old_tool_outputs": false},
+  "D": {"cache": true, "timestamp_position": "end", "tool_order": "fixed", "trim_old_tool_outputs": true}
+}
