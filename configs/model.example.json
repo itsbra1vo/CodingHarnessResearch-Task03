@@ -1,0 +1,6 @@
+{
+  "provider": "anthropic",
+  "model": "claude-sonnet-4-5",
+  "api_key_env": "ANTHROPIC_API_KEY",
+  "max_tokens": 2048
+}
