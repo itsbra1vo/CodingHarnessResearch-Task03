@@ -24,13 +24,18 @@ def test_run_edit_prompt_replay_and_compare(app):
     text = " ".join(m.value for m in app.markdown)
     assert "Lượt 5" in text and "`invoice.py` dòng" in text
     assert any("Test cuối: PASS" in s.value for s in app.success)
-    app.selectbox[1].set_value("B")
+    app.selectbox[1].set_value("C").run()
+    assert app.text_area[1].value.startswith("Current timestamp")
     app.button[0].click().run()
     assert not app.exception
     logs = [runner.read_json(p) for p in runner.LOGS_DIR.glob("*.json")]
-    assert sorted(r["experiment"] for r in logs) == ["B", "baseline"]
-    assert all(r["system"] == "Edited system prompt" for r in logs)
-    assert any("Token đọc từ cache" in m.value for m in app.markdown)
+    assert sorted(r["experiment"] for r in logs) == ["B", "C"]
+    assert {r["experiment"]: r["system"] for r in logs}["B"] == "Edited system prompt"
+    assert any("chi phí cộng dồn" in m.value for m in app.markdown)
+    assert any("Dòng 1 đổi ở mỗi lượt" in e.value for e in app.error)
+    replay = next(b for b in app.button if b.label == "Phát lại từng bước")
+    replay.click().run()
+    assert not app.exception
 
 
 def test_missing_key_blocks_run(app, monkeypatch):

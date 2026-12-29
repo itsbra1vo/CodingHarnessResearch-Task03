@@ -23,7 +23,7 @@ def without_markers(value):
 
 
 def test_agent_fixes_bug_and_log_is_replayable(tmp_path):
-    result, _ = run(tmp_path, "baseline")
+    result, _ = run(tmp_path, "B")
     assert not result["initial_test"]["passed"] and result["test_result"]["passed"]
     assert result["failures"][0]["file"] == "test_invoice.py"
     assert [loc["file"] for loc in result["bug_locations"]] == ["invoice.py"]
@@ -34,8 +34,8 @@ def test_agent_fixes_bug_and_log_is_replayable(tmp_path):
     assert result["metrics"]["estimated_cost_usd"] == pytest.approx(5 * (10*2 + 20*2.5 + 30*.2 + 5*10) / 1e6)
 
 
-def test_baseline_prefix_is_append_only(tmp_path):
-    result, requests = run(tmp_path, "baseline")
+def test_cached_prefix_is_append_only(tmp_path):
+    result, requests = run(tmp_path, "B")
     for before, after in zip(requests, requests[1:]):
         assert before["system"] == after["system"] and before["tools"] == after["tools"]
         old = without_markers(before["messages"])
@@ -51,7 +51,7 @@ def test_no_cache_config_only_removes_markers(tmp_path):
 
 
 def test_timestamp_first_changes_system_every_turn(tmp_path):
-    _, requests = run(tmp_path, "B")
+    _, requests = run(tmp_path, "C")
     assert all(r["system"][0]["text"].startswith("Current timestamp") for r in requests)
     assert len({r["system"][0]["text"] for r in requests}) == len(requests)
 
@@ -60,7 +60,7 @@ def test_api_error_is_logged_without_fake_zeroes(tmp_path):
     class Broken(FakeClient):
         def create(self, **request):
             raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://example.invalid"))
-    result, _ = run(tmp_path, "baseline", Broken())
+    result, _ = run(tmp_path, "B", Broken())
     assert result["error"]["type"] == "APIConnectionError"
     assert result["metrics"]["input_tokens"] is None
 

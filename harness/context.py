@@ -25,22 +25,18 @@ def user_message(blocks: list[dict[str, Any]], *, timestamp: str, timestamp_posi
 def build_request(
     *, model: str, max_tokens: int, system: str, tools: list[dict[str, Any]],
     messages: list[dict[str, Any]], run_id: str, timestamp: str,
-    project_rules: str = "", cache: bool = True, timestamp_position: str = "end",
+    project_rules: str = "", cache: bool = True,
 ) -> dict[str, Any]:
     """Return one Messages API request (rendered as tools -> system -> messages).
 
-    run_id sits at the top of the system prompt so runs never share a cache entry.
+    run_id is part of the system block, so runs never share a cache entry.
     There is no breakpoint on the tools: that prefix has no run_id and could be
-    reused by another run. In "start" mode the changing timestamp comes first,
-    which invalidates the system prompt and the whole history on every turn.
+    reused by another run. A {timestamp} placeholder in the system prompt is
+    filled in on every request, so it invalidates everything after it each turn.
     """
-    if timestamp_position not in {"start", "end"}:
-        raise ValueError("timestamp_position must be 'start' or 'end'")
-    text = f"run_id: {run_id}\n\n{system}"
+    text = system.replace("{timestamp}", timestamp) + f"\n\nrun_id: {run_id}"
     if project_rules.strip():
         text += "\n\nProject rules (AGENTS.md):\n" + project_rules.strip()
-    if timestamp_position == "start":
-        text = f"Current timestamp (UTC): {timestamp}\n\n{text}"
     system_block: dict[str, Any] = {"type": "text", "text": text}
     messages = deepcopy(messages)
     if cache:
@@ -49,7 +45,7 @@ def build_request(
     return {
         "model": model,
         "max_tokens": max_tokens,
-        # Thinking blocks are bound to an unchanged system prompt, which config B
+        # Thinking blocks are bound to an unchanged system prompt, which config C
         # deliberately changes. Off for every config so the comparison stays fair.
         "thinking": {"type": "disabled"},
         "tools": deepcopy(tools),

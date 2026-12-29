@@ -47,7 +47,7 @@ def run_agent(
         request = build_request(
             model=model, max_tokens=max_tokens, system=system, tools=TOOL_DEFINITIONS,
             messages=messages, run_id=run_id, timestamp=now(), project_rules=project_rules,
-            cache=cache, timestamp_position=timestamp_position,
+            cache=cache,
         )
         started = time.perf_counter()
         try:

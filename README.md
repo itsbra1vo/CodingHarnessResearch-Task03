@@ -4,8 +4,7 @@ Một coding agent nhỏ sửa bug Python qua Anthropic API, dùng để quan s�
 
 ## Trạng thái
 
-- Đã kiểm thử offline bằng client giả lập: vòng lặp agent, 3 cấu hình, log, dashboard.
-- **Chưa chạy với API thật**, nên chưa có số liệu nào về cache, chi phí hay độ trễ.
+Đã chạy thật với `claude-sonnet-5` ngày 29/12/2026, mỗi cấu hình 3 lần trên `invoice_discount_bug`. Kết quả và kịch bản demo: [DEMO.md](DEMO.md). Số lần chạy ít, chỉ mang tính minh họa.
 
 ## Cài đặt (Windows PowerShell)
 
@@ -23,27 +22,27 @@ ANTHROPIC_API_KEY=<key của bạn>
 ANTHROPIC_MODEL=claude-sonnet-5
 ```
 
-Model phải cho phép tắt thinking (`thinking: disabled`), ví dụ `claude-sonnet-5`. Các model bắt buộc thinking như `claude-sonnet-5-6` sẽ trả lỗi 400. Muốn có chi phí ước tính cho model khác, thêm giá vào `configs/model.example.json`; nếu không, chi phí là N/A.
+Model phải cho phép tắt thinking (`thinking: disabled`), ví dụ `claude-sonnet-5`. Các model bắt buộc thinking như `claude-sonnet-5-6` sẽ trả lỗi 400, vì cấu hình C đổi system prompt giữa chừng nên thinking phải tắt ở mọi cấu hình. Muốn có chi phí ước tính cho model khác, thêm giá vào `configs/model.example.json`; nếu không, chi phí là N/A.
 
 ## Chạy
 
 ```powershell
 python -m streamlit run app.py                                          # dashboard
-python -m harness.runner --experiment baseline --experiment A --experiment B   # dòng lệnh
+python -m harness.runner --experiment A --experiment B --experiment C   # dòng lệnh
 python -m pytest -q tests                                                # test offline, không tốn tiền
 ```
 
-Dashboard có 3 tab: **Chạy agent** (sửa prompt, xem từng lượt, file và dòng lỗi), **Replay** (đọc log, không gọi API), **So sánh 2 lần chạy**.
+Dashboard có 4 tab: **Chạy agent** (sửa prompt, xem từng lượt, file và dòng lỗi), **Replay** (đọc log, không gọi API), **So sánh 2 lần chạy**, **Tổng hợp**.
 
 ## Ba cấu hình
 
 | Cấu hình | Cache | Timestamp (đổi mỗi lượt) |
 |---|---|---|
-| baseline | bật | cuối tin nhắn mới nhất |
 | A | tắt | cuối tin nhắn mới nhất |
-| B | bật | đầu system prompt |
+| B | bật | cuối tin nhắn mới nhất |
+| C | bật | đầu system prompt |
 
-Cache khớp theo tiền tố (tools → system → messages). Dự đoán cần kiểm chứng: baseline đọc lại được cache từ lượt 2; B thì không, vì phần đầu system prompt luôn đổi.
+Cache khớp theo tiền tố (tools → system → messages). B đọc lại được cache từ lượt 2. C thì không, vì đầu system prompt luôn đổi.
 
 Mỗi lần chạy có `run_id` riêng ở system prompt, nên không dùng lại cache của lần chạy trước.
 
@@ -69,4 +68,4 @@ configs/  tasks/  tests/
 - "Dòng lỗi" là các dòng gốc agent đã sửa, không phải phân tích độc lập.
 - Prompt ngắn hơn ngưỡng tối thiểu của model sẽ không được cache. Hãy dùng `invoice_discount_bug`, task có project rules dài hơn.
 - Agent bị chặn sửa file test và đọc/ghi ngoài workspace, nhưng code nó viết vẫn chạy trên máy bạn, không có sandbox.
-- Các tài liệu cũ trong `docs/` (trừ `docs/tasks/`) mô tả phiên bản trước, còn cấu hình C và D.
+- Các tài liệu cũ trong `docs/` (trừ `docs/tasks/`) mô tả phiên bản trước, với cách đặt tên cấu hình khác.

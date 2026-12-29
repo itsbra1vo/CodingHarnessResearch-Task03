@@ -24,6 +24,7 @@ from .tools import run_tests
 ROOT = Path(__file__).resolve().parent.parent
 LOGS_DIR = ROOT / "logs" / "runs"
 RUNS_DIR = ROOT / "runs"
+TIMESTAMP_LINE = "Current timestamp (UTC): {timestamp}"
 
 
 def read_json(path: Path) -> Any:
@@ -38,6 +39,13 @@ def load_settings() -> tuple[str | None, str | None]:
     """Return (api_key, model). utf-8-sig because Windows editors may add a BOM to .env."""
     load_dotenv(ROOT / ".env", encoding="utf-8-sig", override=True)
     return os.getenv("ANTHROPIC_API_KEY") or None, os.getenv("ANTHROPIC_MODEL") or None
+
+
+def default_system(experiment_name: str) -> str:
+    """Config C is the normal prompt plus one timestamp line on top."""
+    if EXPERIMENTS[experiment_name]["timestamp_position"] == "start":
+        return TIMESTAMP_LINE + "\n\n" + DEFAULT_SYSTEM
+    return DEFAULT_SYSTEM
 
 
 def make_client(api_key: str) -> anthropic.Anthropic:
@@ -68,12 +76,13 @@ def test_failures(output: str) -> list[dict[str, Any]]:
 
 def run_one(
     *, client: anthropic.Anthropic, model: str, task_name: str, experiment_name: str,
-    task: str | None = None, system: str = DEFAULT_SYSTEM, max_turns: int = 10,
+    task: str | None = None, system: str | None = None, max_turns: int = 10,
     on_turn: Callable[[dict[str, Any]], None] | None = None,
     runs_dir: Path = RUNS_DIR, logs_dir: Path = LOGS_DIR,
 ) -> dict[str, Any]:
     """Run the agent on a fresh copy of the task and write its JSON log."""
     task = task or TASKS[task_name]["task"]
+    system = system or default_system(experiment_name)
     source = ROOT / TASKS[task_name]["workspace"]
     started_at = datetime.now(timezone.utc)
     run_id = f"{started_at:%Y%m%dT%H%M%S}-{task_name}-{experiment_name}-{uuid.uuid4().hex[:8]}"
@@ -98,14 +107,14 @@ def run_one(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the coding agent on a sample bug.")
     parser.add_argument("--task", choices=TASKS, default="invoice_discount_bug")
-    parser.add_argument("--experiment", choices=EXPERIMENTS, action="append", help="Repeat to run several; default baseline.")
+    parser.add_argument("--experiment", choices=EXPERIMENTS, action="append", help="Repeat to run several; default B.")
     parser.add_argument("--max-turns", type=int, default=10)
     args = parser.parse_args()
     api_key, model = load_settings()
     if not api_key or not model:
         parser.error("set ANTHROPIC_API_KEY and ANTHROPIC_MODEL in .env")
     ok = True
-    for name in args.experiment or ["baseline"]:
+    for name in args.experiment or ["B"]:
         result = run_one(client=make_client(api_key), model=model, task_name=args.task,
                          experiment_name=name, max_turns=args.max_turns)
         passed = result["test_result"]["passed"] and not result["error"]

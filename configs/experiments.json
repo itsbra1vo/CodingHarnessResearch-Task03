@@ -1,5 +1,5 @@
 {
-  "baseline": {"cache": true, "timestamp_position": "end"},
   "A": {"cache": false, "timestamp_position": "end"},
-  "B": {"cache": true, "timestamp_position": "start"}
+  "B": {"cache": true, "timestamp_position": "end"},
+  "C": {"cache": true, "timestamp_position": "start"}
 }

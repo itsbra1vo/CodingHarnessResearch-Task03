@@ -1,5 +1,7 @@
 """Scripted stand-in for the API. Its usage numbers are made up and must never be reported."""
 
+import time
+
 from anthropic.types import Message
 
 from harness.runner import ROOT
@@ -14,6 +16,7 @@ class FakeClient:
         self.requests = []
 
     def create(self, **request):
+        time.sleep(0.02)  # the Windows clock ticks every ~16 ms; real calls are slower
         self.requests.append(request)
         source = (ROOT / "tasks/invoice_discount_bug/invoice.py").read_text(encoding="utf-8")
         steps = [("run_tests", {}), ("read_file", {"path": "invoice.py"}),
