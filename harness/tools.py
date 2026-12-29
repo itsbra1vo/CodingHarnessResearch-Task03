@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -63,21 +64,27 @@ def edit_file(root: Path, path: str, content: str) -> dict[str, Any]:
     target = _resolve(root, path)
     if not target.is_file():
         raise FileNotFoundError(f"file not found: {path}")
+    if target.name.startswith("test_"):
+        raise ValueError("test files are read-only; fix the source code instead")
     target.write_text(content, encoding="utf-8", newline="")
     return {"path": path, "written": True, "characters": len(content)}
 
 
-def run_tests(root: Path, path: str | None = None, timeout: int = 120) -> dict[str, Any]:
-    command = [sys.executable, "-m", "pytest", "-q"]
+def run_tests(root: Path, path: str | None = None, timeout: int = 30) -> dict[str, Any]:
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
     if path:
         target = _resolve(root, path)
         if not target.exists():
             raise FileNotFoundError(f"test path not found: {path}")
         command.append(str(target))
+    # Code under test is model-written: do not hand it the API key.
+    env = {key: value for key, value in os.environ.items() if not key.startswith("ANTHROPIC_")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         result = subprocess.run(
             command,
             cwd=root,
+            env=env,
             capture_output=True,
             text=True,
             errors="replace",
