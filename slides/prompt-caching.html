@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2a2824">
+<title>Một dòng timestamp làm mất cache</title>
+<style>
+:root{
+  --paper:#f5f0e4;--paper2:#efe8d8;--ink:#262626;--ink2:#4a4a4a;--mute:#7a7468;
+  --green:#3f6236;--green2:#5b7f4f;--greenbg:#dfe6d2;--red:#b3332b;--redbg:#f3d9d3;
+  --yellow:#f6e08f;--orange:#c97a2b;--blue:#3b5f8a;
+  --hand:PatrickHand,"Comic Sans MS",cursive;--title:Pangolin,PatrickHand,"Comic Sans MS",cursive;
+  --mono:JetBrainsMono,ui-monospace,Consolas,monospace;
+  --wob:255px 18px 225px 15px / 15px 225px 18px 255px;
+  --wob2:15px 225px 15px 255px / 255px 15px 225px 18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#2a2824;color:var(--ink);font-family:var(--hand)}
+button{font:inherit}
+#stage{position:absolute;width:1600px;height:900px;left:50%;top:50%;transform-origin:0 0;overflow:hidden;background:var(--paper)}
+.slide{position:absolute;inset:0;padding:56px 80px 65px;display:none;flex-direction:column;overflow:hidden;
+  background:var(--paper);
+  background-image:radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.55),transparent 60%),radial-gradient(ellipse at 90% 95%,rgba(160,140,100,.12),transparent 55%),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .4 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  font-size:27px;line-height:1.35}
+.slide.active{display:flex}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{font-family:var(--title);font-weight:400;letter-spacing:.4px}
+h2{font-size:54px;line-height:1.12;text-align:center}
+code,.mono{font-family:var(--mono);font-size:.78em}
+.secno{position:absolute;left:34px;top:28px;background:var(--green);color:var(--paper);font-family:var(--title);font-size:27px;padding:4px 22px 4px 16px;border-radius:var(--wob);transform:rotate(-3deg)}
+.eyebrow{position:absolute;right:42px;top:37px;color:var(--mute);font-size:17px;letter-spacing:1px}
+.g{color:var(--green)}.r{color:var(--red)}.o{color:var(--orange)}.b{color:var(--blue)}.m{color:var(--mute)}
+.highlight{background:linear-gradient(transparent 54%,var(--yellow) 54%,var(--yellow) 92%,transparent 92%);padding:0 4px}
+.underline{text-decoration:underline;text-decoration-color:var(--green2);text-decoration-thickness:3px;text-underline-offset:6px}
+.wavy{text-decoration:underline wavy;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:6px}
+.brush{display:block;width:570px;height:15px;margin:10px auto 20px}
+.brush path{fill:none;stroke:var(--green);stroke-width:8;stroke-linecap:round}
+.sub{text-align:center;font-size:29px;color:var(--ink2);margin-top:8px}
+.box{position:relative;padding:20px 24px;border:2.5px solid var(--ink);border-radius:var(--wob);background:rgba(255,255,255,.30)}
+.box.alt{border-radius:var(--wob2)}.box.green{border-color:var(--green);background:rgba(223,230,210,.62)}
+.box.red{border-color:var(--red);background:rgba(243,217,211,.58)}.box.dash{border-style:dashed}.box.fill{background:var(--greenbg)}
+.tag{display:inline-block;background:var(--ink);color:var(--paper);padding:5px 20px;font-family:var(--title);font-size:25px;border-radius:var(--wob);transform:rotate(-1deg)}
+.tag.green{background:var(--green)}.tag.red{background:var(--red)}.tag.yellow{background:var(--yellow);color:var(--ink)}
+.num{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:var(--green);color:#fff;font-family:var(--title);font-size:26px;flex:none}
+.num.red{background:var(--red)}.num.ink{background:var(--ink)}.num.orange{background:var(--orange)}
+.chot{margin-top:auto;border:2.5px dashed var(--ink2);border-radius:var(--wob2);padding:14px 26px;font-size:28px;display:block;background:rgba(246,224,143,.30)}
+.chot::before{content:"★";font-size:36px;color:var(--orange);margin-right:16px;vertical-align:-4px}
+.foot{position:absolute;left:42px;bottom:19px;font-size:17px;color:var(--mute)}
+.page{position:absolute;right:42px;bottom:16px;font-family:var(--title);font-size:23px;color:var(--green)}
+.notes{display:none;position:absolute;z-index:12;left:90px;right:90px;bottom:68px;max-height:39%;overflow:auto;padding:18px 24px;background:#fffdf6;border:2px dashed var(--ink2);border-radius:var(--wob2);box-shadow:0 8px 22px rgba(38,38,38,.18);font-size:21px;line-height:1.35}
+.notes.visible{display:block}.notes h3{font-size:23px;color:var(--green);margin-bottom:8px}.notes p+p{margin-top:8px}.notes ul{margin:6px 0 0;padding-left:28px}.notes li{margin:3px 0}
+.controls{position:absolute;z-index:20;right:36px;bottom:52px;display:flex;gap:8px;align-items:center}
+.controls button{border:1.5px solid var(--ink2);background:var(--paper2);color:var(--ink);min-width:42px;height:42px;border-radius:var(--wob);cursor:pointer;font-family:var(--title);font-size:22px}
+.controls button:hover,.controls button:focus-visible{background:var(--yellow);outline:2px solid var(--green);outline-offset:2px}
+.controls .note-button{min-width:108px;padding:0 12px;font-size:17px}
+.counter{min-width:78px;text-align:center;font-size:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.progress{position:absolute;z-index:18;left:0;bottom:0;height:8px;width:100%;background:rgba(38,38,38,.1)}
+.progress span{display:block;height:100%;width:12.5%;background:var(--green);transition:width .2s ease}
+/* Cover */
+.cover{justify-content:center;align-items:center;text-align:center}
+.cover .topline{font-family:var(--title);font-size:25px;color:var(--green);letter-spacing:2px}
+.cover h1{max-width:1300px;margin:24px auto 0;font-size:72px;line-height:1.1;text-transform:uppercase}
+.cover h1 .g{display:inline-block;transform:rotate(-1deg)}
+.cover .brush{width:730px;margin:13px auto 8px}
+.cover .sub{font-size:31px}
+.cover .chot{width:1040px;margin:53px auto 0;text-align:center;font-size:31px}
+.cover .doodle{position:absolute;right:112px;top:108px;width:120px;height:108px;transform:rotate(7deg)}
+/* Slide 2 */
+.problem-layout{display:grid;grid-template-columns:1.42fr .58fr;gap:44px;align-items:center;flex:1;margin:24px 35px 25px}
+.chart-title{text-align:center;color:var(--ink2);font-size:24px;margin-bottom:14px}
+.chart{height:440px;display:flex;align-items:end;justify-content:center;gap:35px;padding:28px 30px 4px;border-bottom:2px solid var(--ink2);position:relative}
+.bar-group{height:100%;width:150px;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:9px}
+.bar-value{font-family:var(--title);font-size:28px;color:var(--ink);font-weight:400}
+.bar{width:120px;background:var(--green);border:2px solid var(--ink);border-radius:var(--wob2);position:relative}
+.bar:nth-of-type(4){background:var(--orange)}
+.bar-label{font-size:21px;color:var(--ink2)}
+.problem-callout{padding:30px 32px;transform:rotate(1.1deg)}
+.problem-callout h3{font-size:35px;line-height:1.15}.problem-callout p{font-size:24px;color:var(--ink2);margin-top:13px}
+.copy-loop{display:flex;gap:7px;align-items:center;margin-top:18px;color:var(--red);font-family:var(--title);font-size:22px}
+/* Slide 3 */
+.cache-layout{display:grid;grid-template-columns:1.35fr .65fr;gap:42px;align-items:center;flex:1;margin:15px 50px 12px}
+.sequence{display:grid;grid-template-columns:1fr 34px 1fr 34px 1.22fr;align-items:center;gap:6px;margin:6px 0 20px}
+.seq-block{padding:19px 12px;text-align:center;border:2.5px solid var(--ink);border-radius:var(--wob);font-size:27px;background:rgba(255,255,255,.34)}
+.seq-block:first-child{background:var(--greenbg);border-color:var(--green)}.seq-arrow{text-align:center;font-size:32px;color:var(--ink2)}
+.prefix-band{position:relative;padding:16px 20px 15px 35px;border:2.5px dashed var(--green);border-radius:var(--wob2);color:var(--green);font-family:var(--title);font-size:23px;text-align:center;background:rgba(223,230,210,.5)}
+.prefix-band::before{content:"";position:absolute;left:27px;top:-13px;height:79px;border-left:3px solid var(--red);transform:rotate(4deg)}
+.prefix-caption{color:var(--mute);text-align:center;font-size:20px;margin:8px 0 18px}
+.timestamp-demo{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink2);font-size:19px}
+.timestamp-demo code{padding:6px 10px;background:var(--redbg);border:1px solid var(--red);border-radius:6px;color:var(--red)}
+.prices{display:flex;flex-direction:column;gap:18px}
+.price{padding:20px 25px;transform:rotate(-1deg)}.price:nth-child(2){transform:rotate(1deg)}
+.price h3{font-size:24px;color:var(--green)}.price.write h3{color:var(--orange)}
+.price strong{font-family:var(--title);font-size:47px;display:inline-block;margin-top:5px}.price span{display:block;font-size:20px;color:var(--ink2)}
+/* Slide 4 */
+.loop{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0 13px}
+.loop .step{width:205px;text-align:center;padding:12px 9px;position:relative}
+.loop .step .ic{height:65px;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--green)}
+.loop .step h3{font-size:26px}.loop .arrow{font-size:37px;color:var(--ink2);padding:0 5px}
+.same{font-size:19px;text-align:center;color:var(--mute);letter-spacing:1px;margin:0 0 14px}
+.variant-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:0 25px}
+.variant{padding:17px 19px 18px;min-height:190px;position:relative}
+.variant .num{position:absolute;left:16px;top:14px}.variant h3{font-size:28px;margin-left:60px;min-height:43px}
+.variant p{font-size:21px;color:var(--ink2);margin-top:14px}.variant .stamp{display:inline-block;margin-top:12px;font-family:var(--title);font-size:21px;color:var(--green);transform:rotate(-3deg)}
+.variant.bad .stamp{color:var(--red)}.variant.a .stamp{color:var(--mute)}
+/* Slide 5 */
+.demo-sub{text-align:center;font-size:25px;color:var(--ink2);margin-top:1px}.demo-sub strong{color:var(--red);font-family:var(--title);font-size:31px}
+.demo-flow{display:flex;align-items:stretch;gap:0;margin:33px 12px 20px}
+.demo-scene{flex:1;text-align:center;padding:14px 12px;position:relative}
+.demo-scene .num{margin:0 auto 12px}.demo-scene h3{font-size:25px;line-height:1.1}.demo-scene p{font-size:19px;color:var(--ink2);margin-top:9px;line-height:1.3}
+.demo-arrow{align-self:center;font-family:var(--title);font-size:34px;color:var(--ink2);padding:0 2px}
+.logbar{display:flex;align-items:center;justify-content:center;gap:20px;border-top:1.5px dashed #b8ae98;padding-top:16px;font-size:18px;color:var(--ink2)}
+.logbar code{font-size:15px;color:var(--blue)}.fallback{display:block;text-align:center;font-size:18px;color:var(--mute);margin-top:8px}
+/* Slide 6 */
+.results-wrap{width:1190px;margin:24px auto 0}
+table.results{border-collapse:collapse;width:100%;font-size:26px}
+table.results th{font-family:var(--title);font-weight:400;text-align:left;border-bottom:3px solid var(--ink);padding:11px 15px;font-size:27px}
+table.results th:not(:first-child),table.results td:not(:first-child){text-align:center}
+table.results th:nth-child(3){color:var(--green)}table.results th:nth-child(4){color:var(--red)}
+table.results td{border-bottom:1.5px dashed #b8ae98;padding:12px 15px;vertical-align:middle}
+table.results td:first-child{font-family:var(--title);font-size:24px}
+table.results tr.cost td{font-size:30px;font-family:var(--title)}
+table.results tr.cost td:nth-child(3){background:rgba(223,230,210,.55);color:var(--green);font-weight:700}
+table.results tr.cost td:nth-child(4){color:var(--red)}
+.result-callout{width:680px;text-align:center;margin:24px auto 0;padding:13px 24px;font-size:30px;transform:rotate(-1deg)}
+.result-callout strong{color:var(--red);font-family:var(--title)}
+/* Slide 7 */
+.limit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:45px 18px 25px}
+.limit{min-height:280px;padding:24px 24px 25px}.limit h3{font-size:29px;color:var(--green);margin:12px 0 15px}
+.limit:nth-child(2) h3{color:var(--orange)}.limit:nth-child(3) h3{color:var(--blue)}
+.limit p{font-size:23px;line-height:1.4;color:var(--ink2)}.limit .doodle{font-size:45px;color:var(--green);line-height:1}
+.limit-bottom{font-size:24px;text-align:center;color:var(--mute)}
+/* Slide 8 */
+.closing{justify-content:center;align-items:center;text-align:center}
+.closing .final-rule{max-width:1240px;font-size:65px;line-height:1.17}
+.closing .final-rule .highlight{padding:0 10px}
+.closing .answer{margin-top:40px;font-size:30px;color:var(--red);transform:rotate(-1deg)}
+.closing .invite{margin-top:25px;font-size:26px;color:var(--ink2)}
+.closing .scribble{position:absolute;right:95px;top:115px;width:210px;height:115px;transform:rotate(8deg)}
+.help{position:absolute;left:40px;bottom:56px;font-size:16px;color:var(--mute)}
+@media(max-aspect-ratio:4/3){#stage{transform-origin:0 0}}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Một dòng timestamp làm mất cache">
+  <section class="slide cover active" id="slide-1" aria-label="Slide 1: Mở đầu">
+    <svg class="doodle" viewBox="0 0 120 108" aria-hidden="true"><path d="M9 21c5-11 20-13 28-5 8-12 28-9 31 5 15-3 25 8 21 20 12 8 8 24-2 29 3 15-11 24-23 17-9 11-25 7-28-4-15 4-25-7-20-19C1 57 1 43 12 37 4 33 5 27 9 21z" fill="none" stroke="#3f6236" stroke-width="3" stroke-linecap="round"/><path d="M26 34c9-8 18 8 9 14-8 5 4 12 11 5s16-1 13 8c-2 6-10 8-8 15M74 30c-11 4-10 17-1 20 10 2 9 15-1 17M17 75c8-5 14-3 17 5" fill="none" stroke="#3f6236" stroke-width="2.5" stroke-linecap="round"/><path d="M100 74l13 2M102 84l9 8" stroke="#c97a2b" stroke-width="3" stroke-linecap="round"/></svg>
+    <div class="topline">CODING AGENT · PROMPT CACHING</div>
+    <h1>Một dòng timestamp<br><span class="g">làm mất cache</span></h1>
+    <svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M12 10C180 2 408 4 716 9"/></svg>
+    <p class="sub">Tối ưu chi phí cho coding agent</p>
+    <div class="chot">Vị trí của một dòng chữ có thể làm chi phí tăng gấp đôi không?</div>
+    <span class="foot">BÁO CÁO ĐỒ ÁN · KHOẢNG 8 PHÚT</span><span class="page">01 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 0:30</h3><p>“Một coding agent thường gửi lại cả hướng dẫn, file đã đọc và kết quả tool ở mỗi lượt. API không tự nhớ nội dung request trước; agent phải gửi lại phần context cần thiết. Hôm nay ta xem một dòng timestamp đặt sai chỗ có thể làm phần context lặp lại đó đắt lên thế nào.” Dừng lại ở câu hỏi, chưa trả lời.</p></aside>
+  </section>
+
+  <section class="slide" id="slide-2" aria-label="Slide 2: Vấn đề">
+    <div class="secno">1 · Vấn đề</div><div class="eyebrow">INPUT TOKEN / 4 LƯỢT</div>
+    <h2>API <span class="r">không nhớ</span> lượt trước</h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M20 9C185 5 390 12 710 7"/></svg>
+    <div class="problem-layout">
+      <div><p class="chart-title">Token input gửi lại ở mỗi lượt</p><div class="chart" role="img" aria-label="1.765, 3.312, 3.897, 4.078 token">
+        <div class="bar-group"><span class="bar-value">1.765</span><div class="bar" style="height:43.3%"></div><span class="bar-label">Lượt 1</span></div>
+        <div class="bar-group"><span class="bar-value">3.312</span><div class="bar" style="height:81.2%"></div><span class="bar-label">Lượt 2</span></div>
+        <div class="bar-group"><span class="bar-value">3.897</span><div class="bar" style="height:95.6%"></div><span class="bar-label">Lượt 3</span></div>
+        <div class="bar-group"><span class="bar-value">4.078</span><div class="bar" style="height:100%"></div><span class="bar-label">Lượt 4</span></div>
+      </div></div>
+      <div class="problem-callout box green"><h3>Context cứ dài thêm.</h3><p>Hướng dẫn, file đã đọc, kết quả test… lại được gửi lên.</p><div class="copy-loop">↻ &nbsp; nhiều nội dung bị lặp lại</div></div>
+    </div>
+    <span class="foot">KHÔNG CÓ CACHE · TASK SỬA BUG</span><span class="page">02 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 1:00</h3><p>“Trong mỗi lượt, model nhận thêm trạng thái mới: file, kết quả đọc code, lệnh test và phản hồi. API không tự nhớ nội dung request trước; agent phải gửi lại phần context cần thiết. Vì thế token input tăng dần, dù nhiều nội dung đã xuất hiện ở lượt trước.”</p></aside>
+  </section>
+
+  <section class="slide" id="slide-3" aria-label="Slide 3: Prompt caching">
+    <div class="secno">2 · Cơ chế</div><div class="eyebrow">PREFIX CACHE</div>
+    <h2>Cache so khớp <span class="g">từ đầu</span></h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M15 10C220 4 420 13 708 8"/></svg>
+    <div class="cache-layout">
+      <div><p class="chart-title">Thứ tự request</p>
+        <div class="sequence"><div class="seq-block">tools</div><span class="seq-arrow">→</span><div class="seq-block">system</div><span class="seq-arrow">→</span><div class="seq-block">messages</div></div>
+        <div class="prefix-band">PREFIX ỔN ĐỊNH · ĐƯỢC TÁI SỬ DỤNG</div>
+        <p class="prefix-caption">Sai một đoạn ở đầu → cache miss cho phần sau</p>
+        <div class="timestamp-demo">C: <code>Current timestamp …</code> <span class="r">← đổi mỗi lượt</span></div>
+      </div>
+      <div class="prices"><div class="price write box alt"><h3>GHI CACHE</h3><strong>1,25×</strong><span>giá input thường</span></div><div class="price box green"><h3>ĐỌC CACHE</h3><strong>0,1×</strong><span>giá input thường</span></div></div>
+    </div>
+    <span class="foot">STABLE PREFIX → REUSE</span><span class="page">03 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 1:00</h3><p>“Hãy coi request như một chuỗi bắt đầu từ tools, rồi system, rồi messages. Cache so khớp từ đầu. Nếu một dòng đầu tiên thay đổi, các phần theo sau không còn nằm trong cùng prefix ổn định để đọc lại. Việc ghi cache có phụ phí; lợi ích đến ở các lượt tiếp theo khi đọc lại prefix đó rẻ hơn.”</p></aside>
+  </section>
+
+  <section class="slide" id="slide-4" aria-label="Slide 4: Harness và thí nghiệm">
+    <div class="secno">3 · Thí nghiệm</div><div class="eyebrow">CÙNG TASK · KHÁC VỊ TRÍ</div>
+    <h2>Agent loop và ba cấu hình</h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M22 7C230 13 451 4 710 10"/></svg>
+    <div class="loop" aria-label="Vòng lặp model, tool, kết quả, model">
+      <div class="step"><div class="ic">◉</div><h3>model</h3></div><div class="arrow">→</div>
+      <div class="step"><div class="ic">⌘</div><h3>tool</h3></div><div class="arrow">→</div>
+      <div class="step"><div class="ic">✓</div><h3>kết quả</h3></div><div class="arrow">→</div>
+      <div class="step"><div class="ic">◉</div><h3>model</h3></div>
+    </div>
+    <p class="same">CÙNG BUG · MODEL · TOOL · YÊU CẦU</p>
+    <div class="variant-grid">
+      <article class="variant a box alt"><span class="num ink">A</span><h3>Tắt cache</h3><p>Không ghi, không đọc cache.</p><span class="stamp">baseline</span></article>
+      <article class="variant box green"><span class="num">B</span><h3>Timestamp ở cuối</h3><p>Phần đầu prompt giữ ổn định.</p><span class="stamp">prefix khớp</span></article>
+      <article class="variant bad box red"><span class="num red">C</span><h3>Timestamp ở đầu</h3><p>Đầu system prompt đổi mỗi lượt.</p><span class="stamp">prefix vỡ</span></article>
+    </div>
+    <span class="foot">MODEL → TOOL → KẾT QUẢ → MODEL</span><span class="page">04 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 1:00</h3><p>“Harness chạy một agent loop có giới hạn: model yêu cầu tool, tool trả kết quả, rồi model tiếp tục. Ta giữ task và công cụ như nhau, chỉ thay chiến lược cache và vị trí timestamp để quan sát usage, chi phí và kết quả test.”</p></aside>
+  </section>
+
+  <section class="slide" id="slide-5" aria-label="Slide 5: Demo dashboard">
+    <div class="secno">4 · Live demo</div><div class="eyebrow">MỞ DASHBOARD</div>
+    <h2>Nhìn prefix đổi, rồi sửa một dòng</h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M15 10C210 2 432 15 710 8"/></svg>
+    <p class="demo-sub"><strong>2:30</strong> · Replay A → so A/B → xem C → xóa timestamp → chạy lại</p>
+    <div class="demo-flow">
+      <article class="demo-scene"><span class="num">1</span><h3>Replay A</h3><p>input tăng<br>qua 4 lượt</p></article><span class="demo-arrow">→</span>
+      <article class="demo-scene"><span class="num">2</span><h3>So sánh A/B</h3><p>chi phí<br>cộng dồn</p></article><span class="demo-arrow">→</span>
+      <article class="demo-scene"><span class="num red">3</span><h3>Replay C</h3><p>dòng đỏ<br>cache read 0</p></article><span class="demo-arrow">→</span>
+      <article class="demo-scene"><span class="num orange">4</span><h3>Xóa dòng đó</h3><p>chạy lại<br>cấu hình C</p></article><span class="demo-arrow">→</span>
+      <article class="demo-scene"><span class="num">5</span><h3>Tổng hợp</h3><p>hit ~69%<br>test PASS</p></article>
+    </div>
+    <div class="logbar"><span>A <code>8ed93048</code></span><span>B <code>4ad96246</code></span><span>C <code>205e5a3c</code></span></div>
+    <span class="fallback">Nếu API chậm: dùng log C đã sửa <code>7da93ec8</code>.</span>
+    <span class="foot">DEMO · 5 CẢNH</span><span class="page">05 / 08</span>
+    <aside class="notes"><h3>Kịch bản demo · 2:30</h3><ul><li><strong>A · Replay (0:25):</strong> chọn <code>8ed93048</code>. Chỉ biểu đồ input qua bốn lượt: 1.765, 3.312, 3.897, 4.078. Nói: “Các lượt sau gửi thêm trạng thái agent, trong đó có nhiều context lặp lại.”</li><li><strong>A/B · So sánh (0:35):</strong> chọn A <code>8ed93048</code> và B <code>4ad96246</code>. Chỉ hai đường chi phí cộng dồn. Nói: “B ghi cache ở lượt đầu; từ lượt sau có cache read. Hai lần chạy đều pass.”</li><li><strong>C · Replay (0:30):</strong> chọn C <code>205e5a3c</code>. Chỉ dòng <code>Current timestamp (UTC): …</code> màu đỏ ở đầu system prompt và cache read bằng 0.</li><li><strong>Sửa và chạy lại (0:40):</strong> vào Chạy agent, chọn C, xóa <code>Current timestamp (UTC): {timestamp}</code>, nhấn Ctrl+Enter rồi chạy. Chỉ các bước đọc file, sửa file và test.</li><li><strong>Kiểm chứng (0:20):</strong> so C cũ với lần C đã sửa, chỉ test PASS, cache read khoảng 8.700 và hit rate khoảng 69%. Nếu API lỗi, dùng log C đã sửa: 0,020488 USD so với 0,040481 USD.</li></ul></aside>
+  </section>
+
+  <section class="slide" id="slide-6" aria-label="Slide 6: Kết quả">
+    <div class="secno">5 · Kết quả</div><div class="eyebrow">TRUNG BÌNH 3 LẦN CHẠY</div>
+    <h2>B rẻ hơn A <span class="g">43%</span> · C đắt nhất</h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M18 8C198 11 470 3 705 9"/></svg>
+    <div class="results-wrap"><table class="results"><thead><tr><th></th><th>A · tắt cache</th><th>B · cache đúng</th><th>C · timestamp đầu</th></tr></thead><tbody>
+      <tr><td>Hit rate</td><td>0%</td><td class="g">69%</td><td>0%</td></tr>
+      <tr class="cost"><td>Tổng chi phí (USD)</td><td>0,0354</td><td>0,0201</td><td>0,0408</td></tr>
+      <tr><td>So với A</td><td>–</td><td class="g">−43%</td><td class="r">+16%</td></tr>
+      <tr><td>Test pass</td><td>3/3</td><td>3/3</td><td>3/3</td></tr>
+    </tbody></table></div>
+    <div class="result-callout box dash">C tốn khoảng <strong>2×</strong> chi phí của B.</div>
+    <span class="foot">A 0,0354 · B 0,0201 · C 0,0408 USD</span><span class="page">06 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 1:00</h3><p>“B giảm khoảng 43% so với A. C lại đắt hơn cả tắt cache vì gần như mỗi lượt đều phải ghi lại phần lớn prefix mà không đọc cache lần nào. Dù chi phí khác nhau, cả ba cấu hình đều pass test trong các lần chạy này.”</p></aside>
+  </section>
+
+  <section class="slide" id="slide-7" aria-label="Slide 7: Giới hạn">
+    <div class="secno">6 · Giới hạn</div><div class="eyebrow">DIỄN GIẢI CÓ CHỪNG MỰC</div>
+    <h2>Mẫu nhỏ, kết luận <span class="o">minh họa</span></h2><svg class="brush" viewBox="0 0 730 18" aria-hidden="true"><path d="M16 9C188 6 400 12 708 8"/></svg>
+    <div class="limit-grid">
+      <article class="limit box"><div class="doodle">⌕</div><h3>MẪU</h3><p>1 bug nhỏ<br>1 model<br>3 lần chạy / cấu hình</p></article>
+      <article class="limit box alt"><div class="doodle" style="color:var(--orange)">↔</div><h3>ĐỘ TRỄ</h3><p>Các khoảng đo chồng lấn.<br>Chưa thấy khác biệt rõ.</p></article>
+      <article class="limit box"><div class="doodle" style="color:var(--blue)">◎</div><h3>PHẠM VI</h3><p>Chưa khái quát cho task hoặc model khác.</p></article>
+    </div>
+    <p class="limit-bottom">Chi phí khác biệt rõ trong mẫu này; tốc độ thì chưa.</p>
+    <span class="foot">3 LẦN / CẤU HÌNH</span><span class="page">07 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 0:30</h3><p>“Mẫu này đủ để minh họa tác động của prefix, chưa đủ để khái quát. Khoảng độ trễ chồng lấn, nên chưa có căn cứ nói cấu hình nào nhanh hơn.”</p></aside>
+  </section>
+
+  <section class="slide closing" id="slide-8" aria-label="Slide 8: Kết luận">
+    <div class="secno">7 · Kết luận</div><div class="eyebrow">GIỮ PREFIX ỔN ĐỊNH</div>
+    <svg class="scribble" viewBox="0 0 210 115" aria-hidden="true"><path d="M8 48C58 5 111 7 190 26M14 65C72 22 133 27 196 42M46 86C88 60 135 57 182 68" fill="none" stroke="#3f6236" stroke-width="4" stroke-linecap="round"/><path d="M170 12l23 14-19 11" fill="none" stroke="#3f6236" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p class="final-rule"><span class="highlight">Nội dung ổn định để trước,</span><br>nội dung hay đổi để cuối.</p>
+    <p class="answer">Có — C tốn khoảng gấp đôi B trong thí nghiệm này.</p>
+    <p class="invite">Cảm ơn · Mời đặt câu hỏi</p>
+    <span class="foot">PROMPT CACHING · CODING AGENT</span><span class="page">08 / 08</span>
+    <aside class="notes"><h3>Lời dẫn · 0:30 · hỏi đáp</h3><p>“Vậy câu trả lời là có: dòng timestamp ở đầu làm C tốn khoảng gấp đôi B. Khi thiết kế prompt, hãy giữ prefix ổn định và đẩy nội dung biến động về cuối.”</p><p><strong>Còn 5 phút:</strong> gộp slide 2 với 3, gộp slide 7 với 8; demo replay trong 1:30 và bỏ chạy live.</p><p><strong>Đủ 10 phút:</strong> chạy đủ 5 cảnh demo, thêm 1 phút giải thích vì sao C đắt hơn A, để 30 giây dự phòng.</p><p><strong>Cache có làm agent sửa bug kém đi không?</strong> Trong các lần chạy này, mọi cấu hình đều pass. Cache tránh xử lý lại prefix, không đổi nội dung request mà model nhận.</p><p><strong>Vì sao không bỏ hẳn timestamp?</strong> Nếu không cần thì bỏ; nếu cần, đặt ở cuối tin nhắn mới nhất như B.</p><p><strong>Khi nào cache không có lợi?</strong> Khi prompt ngắn hơn ngưỡng tối thiểu 1.024 token trong thí nghiệm, hoặc prefix không được dùng lại trước khi cache hết hạn (mặc định 5 phút).</p></aside>
+  </section>
+
+  <div class="controls" aria-label="Điều khiển trình chiếu"><button class="note-button" type="button" id="notesButton" title="Lời dẫn (N)">Lời dẫn</button><button type="button" id="prevButton" aria-label="Slide trước" title="Slide trước (←)">←</button><span class="counter" id="counter" aria-live="polite">01 / 08</span><button type="button" id="nextButton" aria-label="Slide tiếp" title="Slide tiếp (→)">→</button></div>
+  <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+  <div class="help">← → chuyển slide &nbsp; · &nbsp; N lời dẫn &nbsp; · &nbsp; F toàn màn hình</div>
+</main>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const counter = document.getElementById('counter');
+  const progress = document.getElementById('progressBar');
+  const notesButton = document.getElementById('notesButton');
+  let index = 0;
+  let notesOpen = false;
+
+  function fitStage() {
+    const scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  }
+  function show(next, updateHash = true) {
+    index = Math.max(0, Math.min(slides.length - 1, next));
+    slides.forEach((slide, i) => {
+      const active = i === index;
+      slide.classList.toggle('active', active);
+      slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+      const notes = slide.querySelector('.notes');
+      if (notes) notes.classList.toggle('visible', active && notesOpen);
+    });
+    counter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    notesButton.setAttribute('aria-pressed', String(notesOpen));
+    if (updateHash) history.replaceState(null, '', `#${index + 1}`);
+  }
+  function toggleNotes() { notesOpen = !notesOpen; show(index, false); }
+  function toggleFullScreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  document.getElementById('prevButton').addEventListener('click', () => show(index - 1));
+  document.getElementById('nextButton').addEventListener('click', () => show(index + 1));
+  notesButton.addEventListener('click', toggleNotes);
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); show(index + 1); }
+    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); show(index - 1); }
+    else if (event.key === 'Home') show(0);
+    else if (event.key === 'End') show(slides.length - 1);
+    else if (event.key.toLowerCase() === 'n') toggleNotes();
+    else if (event.key.toLowerCase() === 'f') toggleFullScreen();
+    else if (event.key === 'Escape' && notesOpen) toggleNotes();
+  });
+  window.addEventListener('resize', fitStage);
+  const requested = Number.parseInt(location.hash.slice(1), 10);
+  fitStage();
+  show(Number.isFinite(requested) ? requested - 1 : 0, false);
+})();
+</script>
+</body>
+</html>

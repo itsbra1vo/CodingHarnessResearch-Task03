@@ -1,85 +1,132 @@
-﻿# Slide và lời dẫn video
+# Một dòng timestamp làm mất cache: tối ưu chi phí cho coding agent
 
-Tài liệu này là bản nội dung trình chiếu và kịch bản quay video khoảng 4–5 phút. Có thể đưa từng slide vào PowerPoint/Google Slides. Dùng dashboard với log cục bộ; không đưa API key hoặc `.env` lên màn hình.
+> **Đối tượng:** người nghe biết lập trình nhưng chưa biết prompt caching<br>
+> **Thời lượng:** khoảng 8 phút · **Số slide:** 8<br>
+> **Dữ liệu:** bug `invoice_discount_bug`, Claude, trung bình 3 lần chạy mỗi cấu hình. Số liệu dùng để trình bày được làm tròn theo bảng bên dưới.
 
-## Slide 1 — Câu hỏi nghiên cứu (20 giây)
+## Slide 1 — Mở đầu · 0:30
 
-**Cache-aware Mini Harness**  
-Cách bố trí context có ảnh hưởng thế nào đến prompt caching của coding agent?
+### Trên slide
 
-- Giữ task và agent loop, thay đổi một chiến lược context mỗi cấu hình.
-- Quan sát usage/cache, chi phí, thời gian và test pass.
+**Một dòng timestamp làm mất cache**<br>
+*Tối ưu chi phí cho coding agent*
 
-**Lời dẫn:** “Đây là mini harness để quan sát cách một số lựa chọn lắp ráp context có thể ảnh hưởng đến prompt caching khi agent sửa bug.”
+> Vị trí của một dòng chữ có thể làm chi phí tăng gấp đôi không?
 
-## Slide 2 — Harness chạy ra sao (35 giây)
+### Ý cần nói
 
-`Task + repo mẫu → context builder → Claude API → read/edit/test tools → log JSON → dashboard`
+“Một coding agent thường gửi lại cả hướng dẫn, file đã đọc và kết quả tool ở mỗi lượt. API không tự nhớ nội dung request trước; agent phải gửi lại phần context cần thiết. Hôm nay ta xem một dòng timestamp đặt sai chỗ có thể làm phần context lặp lại đó đắt lên thế nào.” Dừng lại ở câu hỏi, chưa trả lời.
 
-- Task mẫu là các bug Python nhỏ có test.
-- Mỗi lượt làm việc trên workspace riêng.
-- Dashboard đọc log đã lưu và có thể replay transcript.
+## Slide 2 — Vấn đề · 1:00
 
-**Lời dẫn:** “Agent nhận task, dùng tool đọc và sửa code rồi chạy test. Runner lưu từng lượt để có thể kiểm tra lại trong dashboard.”
+### Trên slide
 
-## Slide 3 — Các biến thể context (35 giây)
+Biểu đồ input gửi theo từng lượt: **1.765 → 3.312 → 3.897 → 4.078 token**.
 
-| Cấu hình | Thay đổi chính |
+### Ý cần nói
+
+“Trong mỗi lượt, model nhận thêm trạng thái mới: file, kết quả đọc code, lệnh test và phản hồi. API không tự nhớ nội dung request trước; agent phải gửi lại phần context cần thiết. Vì thế token input tăng dần, dù nhiều nội dung đã xuất hiện ở lượt trước.”
+
+## Slide 3 — Prompt caching · 1:00
+
+### Trên slide
+
+`tools → system → messages`
+
+- Cache so khớp **từ đầu prefix**.
+- Cache write: **1,25×** giá input thường.
+- Cache read: **0,1×** giá input thường.
+- Prefix khớp đến đâu, phần sau đó mới được đọc từ cache.
+
+### Ý cần nói
+
+“Hãy coi request như một chuỗi bắt đầu từ tools, rồi system, rồi messages. Cache so khớp từ đầu. Nếu một dòng đầu tiên thay đổi, các phần theo sau không còn nằm trong cùng prefix ổn định để đọc lại. Việc ghi cache có phụ phí; lợi ích đến ở các lượt tiếp theo khi đọc lại prefix đó rẻ hơn.”
+
+## Slide 4 — Harness và thí nghiệm · 1:00
+
+### Trên slide
+
+`model → tool → kết quả → model`
+
+| Cấu hình | Thay đổi |
 |---|---|
-| Baseline | Cache bật, timestamp cuối, thứ tự tool cố định |
 | A | Tắt cache |
-| B | Đưa timestamp lên đầu |
-| C | Đảo thứ tự tool |
-| D | Cắt output tool cũ |
+| B | Cache bật, timestamp ở cuối |
+| C | Cache bật, timestamp ở đầu system prompt |
 
-**Lời dẫn:** “Mỗi biến thể thay đổi một lựa chọn. Thiết kế này giúp đặt câu hỏi cụ thể về prefix ổn định và cache.”
+Cùng bug, model, tool và yêu cầu.
 
-## Slide 4 — Kết quả chạy hiện tại (50 giây)
+### Ý cần nói
 
-- Ma trận dự kiến: 5 cấu hình × 3 task × 3 lần lặp = **45 lượt thử**.
-- **45/45 request bị từ chối trước response** vì Anthropic API báo tài khoản hết credit.
-- Response: **0**; test được chạy sau agent: **0**.
-- Cache hit, chi phí, latency và tỷ lệ hoàn thành: **chưa đo được (N/A)**.
+“Harness chạy một agent loop có giới hạn: model yêu cầu tool, tool trả kết quả, rồi model tiếp tục. Ta giữ task và công cụ như nhau, chỉ thay chiến lược cache và vị trí timestamp để quan sát usage, chi phí và kết quả test.”
 
-**Lời dẫn:** “Đây là số lượt thử gọi API, không phải 45 lượt agent hoàn tất. Vì lỗi xảy ra trước response, ta chưa có dữ liệu để xếp hạng các cấu hình.”
+## Slide 5 — Demo dashboard · 2:30
 
-## Slide 5 — Demo dashboard (45 giây)
+### Trên slide
 
-1. Mở dashboard và chọn task `cart_total_bug`.
-2. Chỉ bảng log lỗi và trạng thái `api_error`.
-3. Mở một lượt để cho thấy lỗi xảy ra trước turn đầu; transcript và usage không có.
-4. Chuyển sang tổng hợp cấu hình để thấy số request bị từ chối và các metric N/A.
+**Replay A → So sánh A/B → Replay C → xóa timestamp → chạy lại → tổng hợp**
 
-**Lời dẫn:** “Dashboard chứng minh pipeline lưu và đọc trạng thái lỗi. Nó không chứng minh một cấu hình tiết kiệm token hơn cấu hình khác.”
+### Kịch bản thao tác và lời dẫn
 
-## Slide 6 — Giới hạn và bước tiếp (45 giây)
+1. **A · Replay (0:25):** chọn `8ed93048`. Chỉ biểu đồ input qua bốn lượt: 1.765, 3.312, 3.897, 4.078. Nói: “Các lượt sau gửi thêm trạng thái agent, trong đó có nhiều context lặp lại.”
+2. **A/B · So sánh (0:35):** chọn A `8ed93048` và B `4ad96246`. Chỉ hai đường chi phí cộng dồn. Nói: “B ghi cache ở lượt đầu; từ lượt sau có cache read. Hai lần chạy đều pass.”
+3. **C · Replay (0:30):** chọn C `205e5a3c`. Chỉ dòng `Current timestamp (UTC): …` màu đỏ ở đầu system prompt và cache read bằng 0. Nói: “Một dòng thay đổi ở đầu khiến phần sau không còn khớp prefix.”
+4. **Sửa và chạy lại (0:40):** vào **Chạy agent**, chọn cấu hình C, xóa dòng `Current timestamp (UTC): {timestamp}`, nhấn Ctrl+Enter rồi chạy. Trong khi chờ, chỉ các bước đọc file, sửa file và test. Nói: “Chỉ đổi vị trí nội dung hay thay đổi: bỏ nó khỏi đầu prefix.”
+5. **Kiểm chứng (0:20):** so C cũ `205e5a3c` với lần C đã sửa, rồi mở **Tổng hợp**. Chỉ test PASS, cache read khoảng 8.700 và hit rate khoảng 69%. Nói: “Sau khi bỏ dòng đó, cache read quay lại.”
 
-- Ít task và ít lần lặp: kết quả chỉ mang tính minh họa.
-- Mini harness đơn giản hơn coding agent thực tế.
-- Số liệu Claude API không mặc định đại diện cho nhà cung cấp khác.
-- Muốn so sánh hiệu năng, cần API hoạt động, chạy lại ma trận và tăng task/lần lặp.
+Nếu API chậm hoặc lỗi, dùng log C đã sửa `7da93ec8` và nói rõ đây là lần chạy đã lưu trước: tổng chi phí 0,020488 USD, so với 0,040481 USD của C.
 
-**Lời dẫn:** “Kết luận phù hợp hiện tại là về trạng thái hệ thống và giới hạn dữ liệu. Sau khi API có thể trả response, cần chạy lại và mở rộng mẫu trước khi đưa ra kết luận hiệu năng.”
+## Slide 6 — Kết quả · 1:00
 
-## Lời dẫn video liền mạch (4–5 phút)
+### Trên slide
 
-“Xin chào, đây là Cache-aware Mini Harness. Mục tiêu là quan sát xem cách lắp ráp context có liên quan thế nào đến prompt caching khi một coding agent xử lý bug nhỏ.
+Trung bình 3 lần chạy mỗi cấu hình:
 
-Harness nhận một task và repo mẫu, dựng request cho Claude API, rồi cho agent dùng các tool đọc file, sửa file và chạy test. Mỗi lượt có workspace riêng và được ghi thành log để dashboard đọc lại.
+| | A: tắt cache | B: cache đúng cách | C: timestamp ở đầu |
+|---|---:|---:|---:|
+| Hit rate | 0% | 69% | 0% |
+| Tổng chi phí (USD) | 0,0354 | 0,0201 | 0,0408 |
+| So với A | – | −43% | +16% |
+| Test pass | 3/3 | 3/3 | 3/3 |
 
-Ma trận có baseline cùng bốn biến thể. Các biến thể lần lượt tắt cache, đổi vị trí timestamp, đảo thứ tự tool và cắt output tool cũ. Ý tưởng là giữ phần còn lại càng ổn định càng tốt để phân tích từng lựa chọn.
+**C tốn khoảng 2× B** (0,0408 / 0,0201 ≈ 2,03).
 
-Kết quả cần diễn giải cẩn thận. Ma trận 5 cấu hình, 3 task, 3 lần lặp tạo 45 lượt thử. Trong log hiện tại, cả 45 request đều bị Anthropic API từ chối vì tài khoản hết credit, trước khi model trả response. Do đó không có lượt agent hoàn thành và test cũng chưa chạy. Cache hit, chi phí, độ trễ và tỷ lệ pass đều chưa đo được. Không thể dùng các log này để nói cấu hình nào tốt hơn.
+### Ý cần nói
 
-Dashboard vẫn hữu ích để trình bày pipeline ghi log, lọc task, xem lỗi và tổng hợp các lượt thử. Khi mở một record, ta thấy lỗi API xảy ra trước turn đầu. Đây là demo khả năng quan sát và replay log lỗi, không phải replay một phiên agent thành công.
+“B giảm khoảng 43% so với A. C lại đắt hơn cả tắt cache vì gần như mỗi lượt đều phải ghi lại phần lớn prefix mà không đọc cache lần nào. Dù chi phí khác nhau, cả ba cấu hình đều pass test trong các lần chạy này.”
 
-Có ba giới hạn chính. Thứ nhất, số task và số lần lặp nhỏ nên kết quả chỉ mang tính minh họa. Thứ hai, mini harness có agent loop và tool set đơn giản hơn coding agent thực tế. Thứ ba, usage và hành vi cache của Claude API không đại diện mặc định cho nhà cung cấp khác.
+## Slide 7 — Giới hạn · 0:30
 
-Bước tiếp theo là chạy lại ma trận khi API hoạt động, kiểm tra từng log có response và test result, rồi tăng quy mô task và số lần lặp. Khi đó mới có thể đánh giá khác biệt về cache, chi phí, độ trễ và chất lượng.”
+### Trên slide
 
-## Gợi ý quay
+- 1 bug nhỏ · 1 model · 3 lần chạy mỗi cấu hình
+- Độ trễ các cấu hình chồng lấn; chưa thấy khác biệt rõ
+- Kết quả minh họa, chưa khái quát cho task hoặc model khác
 
-- Quay màn hình dashboard và terminal, dùng font đủ lớn.
-- Chuẩn bị dashboard chạy sẵn và chọn thư mục log trước khi ghi hình.
-- Không quay `.env`, API key hoặc thông tin tài khoản.
-- Nếu dùng ảnh chụp, ghi chú rõ đây là log lỗi API hiện tại; không thêm số liệu minh họa giả như thể là kết quả đo.
+### Ý cần nói
+
+“Mẫu này đủ để minh họa tác động của prefix, chưa đủ để khái quát. Khoảng độ trễ chồng lấn, nên chưa có căn cứ nói cấu hình nào nhanh hơn.”
+
+## Slide 8 — Kết luận · 0:30
+
+### Trên slide
+
+> **Nội dung ổn định để trước, nội dung hay đổi để cuối.**
+
+Có: trong thí nghiệm này, C tốn khoảng gấp đôi B.<br>
+**Cảm ơn — mời đặt câu hỏi.**
+
+### Ý cần nói
+
+“Vậy câu trả lời là có: dòng timestamp ở đầu làm C tốn khoảng gấp đôi B. Khi thiết kế prompt, hãy giữ prefix ổn định và đẩy nội dung biến động về cuối.”
+
+## Điều chỉnh thời lượng
+
+- **Còn 5 phút:** gộp slide 2 với 3, gộp slide 7 với 8; demo bằng replay trong 1:30 và bỏ chạy live.
+- **Đủ 10 phút:** chạy đủ 5 cảnh trong [DEMO.md](../DEMO.md) (khoảng 3 phút), dành thêm 1 phút giải thích vì sao C đắt hơn A, và để 30 giây dự phòng.
+
+## Câu hỏi dễ gặp
+
+- **Cache có làm agent sửa bug kém đi không?** Trong các lần chạy này, mọi cấu hình đều pass. Cache tránh xử lý lại prefix, không đổi nội dung request mà model nhận.
+- **Vì sao không bỏ hẳn timestamp?** Nếu agent không cần thì có thể bỏ. Nếu cần, đặt nó ở cuối tin nhắn mới nhất như B.
+- **Khi nào cache không có lợi?** Khi prompt ngắn hơn ngưỡng tối thiểu (1.024 token với model trong thí nghiệm), hoặc phần đầu không được dùng lại trước khi cache hết hạn (mặc định 5 phút).

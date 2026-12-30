@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cache-aware Mini Harness</title><meta name="claude:search" content="Slide thuyết trình về Cache-aware Mini Harness và prompt caching trong coding agent. Chuyển slide bằng phím mũi tên, phong cách vẽ tay."><style>:root{
+  --paper:#f5f0e4; --paper2:#efe8d8; --ink:#262626; --ink2:#4a4a4a; --mute:#7a7468;
+  --green:#3f6236; --green2:#5b7f4f; --greenbg:#dfe6d2; --red:#b3332b; --redbg:#f3d9d3;
+  --yellow:#f6e08f; --orange:#c97a2b; --blue:#3b5f8a;
+  --hand:'Patrick Hand','Pangolin','Comic Sans MS',cursive;
+  --title:'Pangolin','Patrick Hand','Comic Sans MS',cursive;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --wob:255px 18px 225px 15px / 15px 225px 18px 255px;
+  --wob2:15px 225px 15px 255px / 255px 15px 225px 18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#2a2824;overflow:hidden;font-family:var(--hand);color:var(--ink)}
+#stage{position:absolute;width:1600px;height:900px;left:50%;top:50%;transform-origin:0 0}
+.slide{position:absolute;inset:0;padding:56px 80px 60px;display:none;flex-direction:column;
+  background:var(--paper);
+  background-image:
+    radial-gradient(ellipse at 20% 10%,rgba(255,255,255,.55),transparent 60%),
+    radial-gradient(ellipse at 90% 95%,rgba(160,140,100,.12),transparent 55%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .4  0 0 0 0 .35  0 0 0 0 .25  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  font-size:28px;line-height:1.35}
+.slide.active{display:flex}
+.slide aside.notes{display:none}
+
+/* ---------- Typography ---------- */
+h1,h2,h3{font-family:var(--title);font-weight:400;margin:0;letter-spacing:.5px}
+h1.t{font-size:62px;text-transform:uppercase;text-align:center;line-height:1.1}
+h1.t .g{color:var(--green)}
+.brush{display:block;margin:6px auto 0;width:62%;height:16px}
+.sub{text-align:center;font-size:30px;color:var(--ink2);margin-top:8px}
+.secno{position:absolute;left:34px;top:34px;background:var(--green);color:#f5f0e4;font-family:var(--title);font-size:30px;
+  padding:4px 22px 4px 16px;border-radius:var(--wob);transform:rotate(-3deg)}
+.g{color:var(--green)} .r{color:var(--red)} .o{color:var(--orange)} .m{color:var(--mute)} .b{color:var(--blue)}
+.hl{background:linear-gradient(transparent 55%,var(--yellow) 55%,var(--yellow) 92%,transparent 92%);padding:0 3px}
+.u{text-decoration:underline;text-decoration-color:var(--green2);text-decoration-thickness:3px;text-underline-offset:6px}
+.ur{text-decoration:underline wavy;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:6px}
+code,.mono{font-family:var(--mono);font-size:.78em}
+small{font-size:.8em}
+ul.clean{list-style:none;padding:0;margin:0} ul.clean li{margin:6px 0}
+ul.dots{margin:6px 0;padding-left:26px} ul.dots li{margin:4px 0}
+.ck::before{content:"✔";color:var(--green);margin-right:10px;font-weight:700}
+.xx::before{content:"✘";color:var(--red);margin-right:10px;font-weight:700}
+
+/* ---------- Sketchy boxes ---------- */
+.box{position:relative;padding:20px 24px;border:2.5px solid var(--ink);border-radius:var(--wob);background:rgba(255,255,255,.28)}
+.box.alt{border-radius:var(--wob2)}
+.box.green{border-color:var(--green);background:rgba(223,230,210,.55)}
+.box.red{border-color:var(--red);background:rgba(243,217,211,.45)}
+.box.dash{border-style:dashed}
+.box.fill{background:var(--greenbg)}
+.box h3{font-size:32px;margin-bottom:8px}
+.tag{display:inline-block;background:var(--ink);color:var(--paper);padding:4px 22px;font-family:var(--title);font-size:30px;border-radius:var(--wob);transform:rotate(-1deg)}
+.tag.red{background:var(--red)} .tag.green{background:var(--green)}
+.tag.light{background:#e4dac3;color:var(--ink)}
+.num{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;
+  background:var(--green);color:#fff;font-family:var(--title);font-size:26px;flex:none}
+.num.red{background:var(--red)} .num.ink{background:var(--ink)}
+.chot{margin-top:auto;border:2.5px dashed var(--ink2);border-radius:var(--wob2);padding:14px 26px;font-size:30px;
+  display:block;background:rgba(246,224,143,.25)}
+.chot::before{content:"★";font-size:38px;color:var(--orange);margin-right:16px;vertical-align:-4px}
+.chot.big{font-size:36px;text-align:center}
+
+/* ---------- Layout ---------- */
+.row{display:flex;gap:28px} .col{display:flex;flex-direction:column;gap:18px}
+.grow{flex:1} .center{text-align:center} .mid{align-items:center} .jc{justify-content:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.vline{width:0;border-left:2.5px dashed var(--ink2);align-self:stretch}
+.mt{margin-top:22px} .mt2{margin-top:36px} .mb{margin-bottom:18px}
+.flow{display:flex;align-items:stretch;gap:0}
+.flow .step{flex:1;text-align:center;padding:14px 10px;position:relative}
+.flow .arrow{align-self:center;font-size:40px;color:var(--ink2);padding:0 4px}
+.step .ic{height:84px;display:flex;justify-content:center;align-items:center;margin:6px 0}
+.step h4{font-family:var(--title);font-weight:400;font-size:27px;margin:4px 0}
+.step p{margin:2px 0;font-size:22px;color:var(--ink2)}
+.ill{display:block;margin:auto}
+svg .s{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sketch{filter:url(#rough)}
+
+/* tables */
+table.t{border-collapse:collapse;width:100%;font-size:24px}
+table.t th{font-family:var(--title);font-weight:400;text-align:left;border-bottom:2.5px solid var(--ink);padding:8px 12px;font-size:26px}
+table.t td{border-bottom:1.5px dashed #b8ae98;padding:8px 12px;vertical-align:top}
+pre.code{font-family:var(--mono);font-size:19px;line-height:1.45;background:#272822;color:#f2efe6;padding:18px 22px;border-radius:10px;margin:0;white-space:pre;overflow:hidden}
+pre.code .c{color:#9a9a86} pre.code .k{color:#a6e22e} pre.code .y{color:#e6db74} pre.code .p{color:#f92672} pre.code .b{color:#66d9ef}
+.paper{background:#fffdf7;border:1.5px solid #d6cdb6;box-shadow:4px 5px 0 rgba(0,0,0,.08);padding:18px 24px;font-size:22px;border-radius:4px}
+.paper.mono{font-family:var(--mono);font-size:17px;line-height:1.5;white-space:pre}
+
+.ex{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;margin-top:4px}
+.ex>b{font-family:var(--mono);font-size:15px;color:var(--mute);font-weight:400;margin-right:2px}
+.ex>span{font-size:18.5px;color:var(--ink2);border:1.5px dashed #b8ae98;border-radius:14px;padding:1px 11px;background:rgba(255,255,255,.45)}
+.key{font-size:24px;line-height:1.3}
+.chot b,.key b{font-weight:400;color:var(--green)}
+.doc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:14px}
+.doc-card{background:#fff;border:2px solid #cfc6b0;border-radius:12px;overflow:hidden;cursor:zoom-in;box-shadow:3px 4px 0 rgba(0,0,0,.08);transition:transform .2s,box-shadow .2s}
+.doc-card:hover{transform:translateY(-3px) rotate(-.4deg);box-shadow:5px 8px 0 rgba(0,0,0,.12)}
+.doc-thumb{height:172px;overflow:hidden;background:#f1f5f9;border-bottom:1.5px solid #e2e8f0}
+.doc-thumb img{width:100%;display:block}
+.doc-cap{padding:8px 14px;display:flex;flex-direction:column;line-height:1.25}
+.doc-cap b{font-family:Inter,'Helvetica Neue',Arial,sans-serif;font-size:19px;font-weight:700;color:#1e293b}
+.doc-cap span{font-size:19px;color:var(--ink2)}
+.doc-cap code{font-size:14px;color:var(--green);margin-top:2px}
+#lb{position:fixed;inset:0;background:rgba(15,23,42,.92);z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:96vw;max-height:88vh;background:#fff;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#lb div{color:#e2e8f0;font:20px var(--hand);margin-top:12px}
+.ice-layer{position:absolute;left:170px;width:560px;height:54px;display:flex;align-items:center;gap:14px;padding:0 16px;
+  background:rgba(255,255,255,.72);border:2px solid #26425f;border-radius:255px 14px 225px 14px/14px 225px 14px 255px;box-shadow:2px 3px 0 rgba(20,40,60,.18)}
+.ice-layer b{font-family:var(--title);font-weight:400;font-size:24px;color:#1d3f5e;margin-right:10px}
+.ice-layer small{font-size:19px;color:#355a74}
+.ice-ic{font-size:28px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #26425f;border-radius:50%;flex:none}
+.ice-tag{position:absolute;font-size:20px;padding:2px 12px;border-radius:12px;background:rgba(15,40,60,.6);color:#fff}
+.ice-tip{position:absolute;left:388px;top:112px;font-family:var(--title);font-size:22px;color:#1d3f5e}
+.ice-vibe{position:absolute;left:520px;top:20px;font-size:21px;color:var(--red);transform:rotate(-6deg)}
+.term{background:#1e1e1e;border-radius:12px;overflow:hidden;box-shadow:5px 7px 0 rgba(0,0,0,.15);border:2px solid #333}
+.term-bar{background:#2d2d2d;padding:8px 12px;display:flex;align-items:center;gap:7px}
+.term-bar i{width:12px;height:12px;border-radius:50%;background:#ff5f56}.term-bar i:nth-child(2){background:#ffbd2e}.term-bar i:nth-child(3){background:#27c93f}
+.term-bar span{color:#999;font:14px var(--mono);margin-left:10px}
+.term-body{padding:16px 20px;font:21px/1.5 var(--mono);color:#e8e6df}
+.term-body .y{color:#e6db74} .term-body .m{color:#8a8a7a} .term-body .b{color:#27c93f} .term-body .tk{color:#66d9ef}
+.cook{margin-top:10px;font-size:17px;line-height:1.55}
+.cook-line,.cook-done,.stag{opacity:0}
+.frag.on .cook-line,.frag.on .stag{animation:cookIn .35s ease forwards;animation-delay:var(--d)}
+.cook-spin{color:#f4a259;animation:blink 1s steps(2) infinite}
+.frag.on .cook-spin{animation:blink .6s steps(2) 5,hideIt 0s 3.2s forwards}
+.frag.on .cook-done{animation:cookIn .3s ease 3.2s forwards;color:#f4a259}
+@keyframes cookIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes blink{50%{opacity:.25}}
+@keyframes hideIt{to{opacity:0;height:0;overflow:hidden}}
+body.overview .cook-line,body.overview .cook-done,body.overview .stag,.frag.on.instant .cook-line{opacity:1}
+.term-cursor{color:#e8e6df;animation:blink 1s steps(2) infinite;margin-left:4px}
+.term-body:has(.cook.on) .term-cursor{display:none}
+.qa-card{background:#fffdf7;border:2.5px solid var(--ink);border-radius:var(--wob);padding:24px 30px;box-shadow:5px 6px 0 rgba(0,0,0,.08)}
+.qa-qr{width:250px;height:250px;border-radius:12px;border:2px solid #d6cdb6;padding:10px;background:#fff;flex:none}
+.qa-label{font-family:var(--title);font-size:26px;color:var(--green)}
+.qa-name{font-family:var(--title);font-size:34px;line-height:1.2}
+.qa-link{display:flex;flex-direction:column;font:21px/1.3 var(--mono);color:var(--ink)}
+.qa-link span{font:16px var(--hand);color:var(--mute);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.qa-foot{display:flex;align-items:center;gap:22px;border-top:1.5px dashed #c9bfa8;padding-top:16px;font-size:19px;color:var(--mute);line-height:1.45}
+.qa-foot img{width:96px;height:96px;padding:5px;background:#fff;border-radius:8px;opacity:.9}
+.qa-foot b{font-family:var(--title);font-weight:400;color:var(--ink2);font-size:20px}
+.qa-sep{width:0;height:52px;border-left:1.5px dashed #c9bfa8}
+/* fragments */
+.frag{opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s ease}
+.frag.on{opacity:1;transform:none}
+svg .frag{transform:none}
+.frag.pop{transform:scale(.92)} .frag.pop.on{transform:none}
+.frag.dim-after.on.past{opacity:.45}
+
+/* chrome */
+#bar{position:fixed;left:0;bottom:0;height:5px;background:var(--green2);transition:width .3s;z-index:5}
+#pg{position:fixed;right:16px;bottom:10px;color:#9b9384;font:16px var(--hand);z-index:5}
+#help{position:fixed;left:16px;bottom:10px;color:#77705f;font:15px var(--hand);z-index:5}
+#notes-ov{position:fixed;left:0;right:0;bottom:0;max-height:42%;overflow:auto;background:rgba(20,20,18,.94);color:#f2ecdc;
+  font:22px/1.45 var(--hand);padding:18px 30px;display:none;z-index:9;white-space:pre-wrap}
+body.overview{overflow:auto}
+body.overview #stage{position:static;transform:none!important;width:auto;height:auto;display:grid;grid-template-columns:repeat(auto-fill,400px);gap:18px;padding:24px;justify-content:center}
+body.overview .slide{display:flex;position:relative;width:1600px;height:900px;zoom:.25;cursor:pointer;outline:6px solid transparent}
+body.overview .slide.active{outline-color:var(--yellow)}
+body.overview .frag{opacity:1;transform:none}
+body.overview #bar,body.overview #pg{display:none}
+
+/* presenter */
+body.presenter{background:#1d1c1a;color:#eee;overflow:auto;font-family:var(--hand)}
+#pv{display:none;padding:22px 30px;gap:24px;grid-template-columns:1.2fr 1fr;height:100vh}
+body.presenter #pv{display:grid} body.presenter #stage,body.presenter #bar,body.presenter #pg,body.presenter #help{display:none}
+#pv .clock{font-size:54px;font-family:var(--mono);color:var(--yellow)}
+#pv .cur{font-size:30px;color:#fff;margin:6px 0} #pv .nxt{font-size:22px;color:#a9a294}
+#pv .nt{font-size:25px;line-height:1.5;white-space:pre-wrap;overflow:auto;background:#2a2926;padding:18px 22px;border-radius:10px}
+#pv button{font:20px var(--hand);padding:8px 18px;margin-right:8px;border-radius:8px;border:0;background:#3f6236;color:#fff;cursor:pointer}
+#pv .plan{font-size:19px;color:#bdb6a7;line-height:1.6}
+#pv .plan b{color:var(--yellow);font-weight:400}
+
+@media print{
+  @page{size:1600px 900px;margin:0}
+  html,body{overflow:visible;background:none;height:auto}
+  #stage{position:static;transform:none!important;width:1600px;height:auto}
+  .slide{display:flex!important;position:relative;width:1600px;height:900px;page-break-after:always;break-after:page}
+  .frag{opacity:1!important;transform:none!important}
+  #bar,#pg,#help,#notes-ov{display:none!important}
+}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+    <symbol id="robot" viewBox="0 0 100 110">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="50" y1="6" x2="50" y2="20"/><circle cx="50" cy="6" r="4" fill="#5b7f4f"/>
+      <rect x="18" y="20" width="64" height="46" rx="18"/><rect x="28" y="30" width="44" height="26" rx="11" fill="#262626"/>
+      <rect x="10" y="36" width="8" height="16" rx="3"/><rect x="82" y="36" width="8" height="16" rx="3"/>
+      <rect x="28" y="70" width="44" height="34" rx="10"/><circle cx="50" cy="86" r="5"/></g>
+      <ellipse cx="40" cy="43" rx="5" ry="6" fill="#9fd88a"/><ellipse cx="60" cy="43" rx="5" ry="6" fill="#9fd88a"/>
+    </symbol>
+    <symbol id="person" viewBox="0 0 100 120">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="50" cy="30" r="18" fill="#fffdf7"/><path d="M33 24c4-14 30-16 35-2c-6-4-14-6-20 0c-4-4-10-2-15 2z" fill="#262626"/>
+      <path d="M44 34q6 4 12 0"/><path d="M20 116c0-34 12-50 30-50s30 16 30 50" fill="#e8e2d2"/><path d="M42 68l8 12l8-12"/></g>
+      <circle cx="43" cy="28" r="2" fill="#262626"/><circle cx="57" cy="28" r="2" fill="#262626"/>
+    </symbol>
+    <symbol id="laptop" viewBox="0 0 120 80">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8h76v50H22z" fill="#d9d2c0"/><path d="M8 62h104l-8 12H16z" fill="#e8e2d2"/><circle cx="60" cy="33" r="5"/></g>
+    </symbol>
+    <symbol id="hut" viewBox="0 0 160 130">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 64L80 10l70 54"/><path d="M22 60L80 18l58 42" />
+      <path d="M30 58v62h100V58"/><path d="M66 120V82h26v38"/><rect x="100" y="76" width="18" height="16"/>
+      <path d="M36 52l10-8M50 42l10-8M64 32l10-8M90 26l10 8M104 36l10 8M118 46l10 8" stroke-width="2"/>
+      <path d="M2 122h156" stroke-width="2"/></g>
+    </symbol>
+    <symbol id="building" viewBox="0 0 180 160">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="40" width="90" height="112"/><path d="M110 70h50v82h-50"/>
+      <path d="M32 54h14v12H32zM58 54h14v12H58zM84 54h14v12H84zM32 80h14v12H32zM58 80h14v12H58zM84 80h14v12H84zM32 106h14v12H32zM58 106h14v12H58zM84 106h14v12H84zM122 84h12v10h-12zM142 84h12v10h-12zM122 108h12v10h-12zM142 108h12v10h-12z" stroke-width="2"/>
+      <path d="M150 70V8M118 14h56M150 14l-26 0M128 14v20" stroke-width="2.5"/><rect x="122" y="34" width="12" height="8" stroke-width="2"/>
+      <path d="M4 152h172"/></g>
+    </symbol>
+    <symbol id="doc" viewBox="0 0 90 110">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h50l22 22v76H10z" fill="#fffdf7"/><path d="M60 6v22h22"/>
+      <path d="M22 44h44M22 58h44M22 72h30" stroke-width="2.5"/><path d="M22 88l6 6l12-12" stroke="#3f6236"/></g>
+    </symbol>
+    <symbol id="bulb" viewBox="0 0 80 100">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M40 12a24 24 0 0 0-14 44c4 4 5 8 5 14h18c0-6 1-10 5-14a24 24 0 0 0-14-44z" fill="#f6e08f"/>
+      <path d="M31 76h18M33 84h14"/><path d="M8 18l7 5M72 18l-7 5M40 0v6M2 46h7M78 46h-7" stroke-width="2.5"/></g>
+    </symbol>
+    <symbol id="sign" viewBox="0 0 100 110">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M48 10v96"/><path d="M14 18h66l12 12l-12 12H14z" fill="#d9c7a3"/><path d="M84 52H22l-12 12l12 12h62z" fill="#e8dcc2"/><path d="M30 106h40"/></g>
+    </symbol>
+    <symbol id="check" viewBox="0 0 90 110">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="12" width="70" height="92" rx="6" fill="#fffdf7"/><rect x="30" y="4" width="30" height="14" rx="4" fill="#d9d2c0"/>
+      <path d="M22 40l5 5l9-9M22 62l5 5l9-9M22 84l5 5l9-9" stroke="#3f6236"/><path d="M44 42h26M44 64h26M44 86h20" stroke-width="2.5"/></g>
+    </symbol>
+    <symbol id="test" viewBox="0 0 100 100">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="84" height="84" rx="10" fill="#fffdf7"/><path d="M26 52l14 14l34-34" stroke="#3f6236" stroke-width="6"/></g>
+    </symbol>
+    <symbol id="tree" viewBox="0 0 100 100">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="34" y="6" width="32" height="16" rx="3"/><path d="M50 22v14M18 36h64M18 36v12M50 36v12M82 36v12"/>
+      <rect x="6" y="48" width="24" height="14" rx="3"/><rect x="38" y="48" width="24" height="14" rx="3"/><rect x="70" y="48" width="24" height="14" rx="3"/>
+      <path d="M18 62v10M50 62v10M82 62v10M10 72h16v12H10zM42 72h16v12H42zM74 72h16v12H74z" stroke-width="2"/></g>
+    </symbol>
+    <symbol id="target" viewBox="0 0 100 100">
+      <g fill="none" stroke="#262626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="54" r="38"/><circle cx="46" cy="54" r="24"/><circle cx="46" cy="54" r="9" fill="#b3332b"/><path d="M46 54L90 10M80 10h10v10"/></g>
+    </symbol>
+    <symbol id="brush" viewBox="0 0 600 16" preserveAspectRatio="none">
+      <path d="M4 10 C120 3 260 13 380 7 S540 5 596 9" stroke="#3f6236" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M30 13 C160 8 300 14 420 10 S560 9 580 12" stroke="#3f6236" stroke-width="2" fill="none" stroke-linecap="round" opacity=".6"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="stage">
+<section class="slide" data-title="Tiêu đề" data-part="1. Vấn đề (0–3')">
+<div class="row mid" style="height:100%;gap:40px"><div class="grow">
+<div class="tag green" style="font-size:26px">AI ENGINEERING × CODING HARNESS</div>
+<h1 style="font-family:var(--title);font-size:92px;line-height:1.06;margin-top:26px;text-transform:uppercase"><span class="g">Cache-aware</span><br>Mini Harness</h1>
+<svg class="brush" style="margin:14px 0 0;width:80%"><use href="#brush"/></svg>
+<p style="font-size:38px;margin:26px 0 0">Cùng một bug, cùng một model.<br>Khác <span class="hl">cách lắp context</span>, khác <span class="hl">hoá đơn</span>.</p></div>
+<div class="sketch" style="width:460px;position:relative;height:520px">
+<svg width="260" height="286" style="position:absolute;left:30px;top:90px"><use href="#robot"/></svg>
+<svg width="150" height="184" style="position:absolute;right:0;top:30px"><use href="#doc"/></svg>
+<svg width="190" height="128" style="position:absolute;right:10px;bottom:40px"><use href="#laptop"/></svg></div></div><aside class="notes">(0:00–0:30) Chào, giới thiệu đề tài: một coding agent thu nhỏ để đo tác động của prompt caching.</aside></section>
+<section class="slide" data-title="Vấn đề" data-part="1. Vấn đề (0–3')"><div class="secno">1</div><h1 class="t">Trả tiền nhiều lần cho <span class="g">cùng nội dung</span></h1><svg class="brush"><use href="#brush"/></svg>
+<div class="grid3 mt2">
+<div class="box"><span class="tag light">Lượt 1</span><ul class="dots"><li>tools</li><li>system + rules</li><li>yêu cầu</li></ul></div>
+<div class="box alt frag"><span class="tag light">Lượt 2</span><ul class="dots"><li class="m">tools</li><li class="m">system + rules</li><li class="m">yêu cầu</li><li>đọc file</li></ul></div>
+<div class="box frag"><span class="tag light">Lượt 3</span><ul class="dots"><li class="m">tools</li><li class="m">system + rules</li><li class="m">yêu cầu</li><li class="m">đọc file</li><li>sửa code, chạy test</li></ul></div></div>
+<div class="chot big frag">Mỗi lượt, agent gửi lại <b>gần như toàn bộ</b> những gì đã gửi trước đó</div><aside class="notes">(0:30–1:30) Model không tự nhớ giữa các request. Phần màu xám là phần lặp lại, càng nhiều lượt càng dài.</aside></section>
+<section class="slide" data-title="Cơ chế cache" data-part="1. Vấn đề (0–3')"><div class="secno">1</div><h1 class="t">Prompt caching <span class="g">hoạt động thế nào</span></h1><svg class="brush"><use href="#brush"/></svg>
+<div class="row mt2 mid jc" style="gap:14px"><span class="tag">tools</span><span>➜</span><span class="tag">system</span><span>➜</span><span class="tag">messages</span></div>
+<p class="sub">Cache khớp theo <span class="hl">phần đầu (prefix)</span> của request, đến điểm đánh dấu <code>cache_control</code></p>
+<div class="grid2 mt2">
+<div class="box green frag"><h3>Prefix giữ nguyên</h3><ul class="clean"><li class="ck">Đọc từ cache: đa số model tính <b>0,1×</b> giá input</li><li class="ck">Phản hồi bắt đầu nhanh hơn</li></ul></div>
+<div class="box red frag"><h3>Prefix thay đổi</h3><ul class="clean"><li class="xx">Phần từ chỗ đổi trở đi phải xử lý lại</li><li class="xx">Ghi cache (TTL 5 phút) tính <b>1,25×</b> giá input</li></ul></div></div>
+<div class="chot frag">Nội dung <b>ổn định</b> đặt trước, nội dung <b>hay đổi</b> đặt sau</div><aside class="notes">(1:30–2:30) Nhấn mạnh: prefix phải giống hệt. Prompt phải đủ dài (ngưỡng tùy model) mới được cache. Một số model có giá đọc cache thấp hơn 0,1×.</aside></section>
+<section class="slide" data-title="Ví dụ tính" data-part="1. Vấn đề (0–3')"><div class="secno">1</div><h1 class="t">Lý thuyết nói tiết kiệm <span class="g">bao nhiêu?</span></h1><svg class="brush"><use href="#brush"/></svg>
+<p class="sub">Ví dụ giả định: 10 lượt, mỗi lượt đúng 20.000 token input giống nhau</p>
+<div class="grid2 mt2">
+<div class="box center"><h3>Không cache</h3><div style="font-size:84px;font-family:var(--title)" class="r">200.000</div>10 × 20.000</div>
+<div class="box green center frag"><h3>Có cache</h3><div style="font-size:84px;font-family:var(--title)" class="g">43.000</div>ghi 20.000 × 1,25 + 9 lần đọc × 20.000 × 0,1</div></div>
+<div class="chot big frag">Giảm khoảng <b>78% chi phí input</b> trong ví dụ này. Giá output không đổi.</div><aside class="notes">(2:30–3:15) Đây là tính toán minh hoạ, quy về đơn vị token giá thường. Agent thật có context tăng dần nên cần đo.</aside></section>
+<section class="slide" data-title="Bài toán" data-part="2. Giải pháp (3–5')"><div class="secno">2</div><h1 class="t">Bài toán</h1><svg class="brush"><use href="#brush"/></svg>
+<div class="grid2 mt2">
+<div class="box"><span class="tag">Input</span><ul class="dots"><li>Task sửa bug + repo mẫu có test</li><li>System prompt, project rules</li><li>Cấu hình lắp context</li></ul></div>
+<div class="box alt green"><span class="tag green">Output</span><ul class="dots"><li>Diff mã nguồn, test pass/fail</li><li>Token input, cache write, cache read, output</li><li>Hit rate, độ trễ, chi phí, số lượt</li></ul></div></div>
+<div class="chot big">Câu hỏi: <b>mỗi quyết định lắp context</b> ảnh hưởng thế nào đến chi phí và chất lượng?</div><aside class="notes">(3:15–4:00) Chốt đề bài: đo cả hiệu quả cache lẫn việc agent có sửa được bug không.</aside></section>
+<section class="slide" data-title="Kiến trúc" data-part="2. Giải pháp (3–5')"><div class="secno">2</div><h1 class="t">Kiến trúc <span class="g">mini harness</span></h1><svg class="brush"><use href="#brush"/></svg>
+<div class="row mt2 mid" style="gap:16px">
+<div class="box grow center"><h3>Context builder</h3>xếp tools, system, rules, lịch sử theo cấu hình</div><span style="font-size:48px">➜</span>
+<div class="box alt green grow center"><h3>Claude API</h3>trả về tool call và <code>usage</code></div><span style="font-size:48px">➜</span>
+<div class="box grow center"><h3>Tools</h3><code>read_file</code><br><code>edit_file</code><br><code>run_tests</code></div></div>
+<p class="center o" style="font-size:34px">⟲ agent loop: lặp đến khi xong hoặc hết số lượt</p>
+<div class="row mt jc"><div class="box dash grow center">Metrics + log</div><span style="font-size:40px">➜</span><div class="box dash grow center">Giao diện: chạy, chỉ lỗi, sửa prompt, so sánh, replay</div></div>
+<div class="chot">Chỉ <b>context builder</b> đổi theo cấu hình, agent loop giữ nguyên</div><aside class="notes">(4:00–4:30) Nhờ chỉ đổi một chỗ nên khác biệt đo được là do cách lắp context.</aside></section>
+<section class="slide" data-title="Thí nghiệm" data-part="2. Giải pháp (3–5')"><div class="secno">2</div><h1 class="t">Ba cấu hình <span class="g">so sánh</span></h1><svg class="brush"><use href="#brush"/></svg>
+<table class="t mt2" style="font-size:30px"><tr><th>Cấu hình</th><th>Cách làm</th><th>Kỳ vọng (cần kiểm chứng)</th></tr>
+<tr><td><b class="r">A · Tắt cache</b></td><td>Không đặt <code>cache_control</code></td><td>Trả đủ giá input mỗi lượt</td></tr>
+<tr class="frag"><td><b class="g">B · Cache đúng</b></td><td>Prefix ổn định, có <code>cache_control</code></td><td>Từ lượt 2 có cache read</td></tr>
+<tr class="frag"><td><b class="o">C · Phá cache</b></td><td>Timestamp mới ở đầu system prompt</td><td>Cache read gần bằng 0</td></tr></table>
+<div class="chot">Cùng bug, model, tool và yêu cầu. Mỗi lần <b>chỉ đổi một yếu tố</b>; mỗi lần chạy có <code>run_id</code> riêng</div><aside class="notes">(4:30–5:00) run_id giữ nguyên trong một lần chạy, để lần sau không hưởng cache của lần trước.</aside></section>
+<section class="slide" data-title="Demo" data-part="3. Demo & kết quả (5–10')"><div class="secno">3</div><h1 class="t"><span class="g">Demo</span> trực tiếp</h1><svg class="brush"><use href="#brush"/></svg>
+<div class="col mt2" style="gap:22px">
+<div class="row mid"><span class="num">1</span><div class="box grow">Cho xem bug và test đang fail</div></div>
+<div class="row mid frag"><span class="num">2</span><div class="box alt grow">Chạy A và B: so token, chi phí cộng dồn theo lượt</div></div>
+<div class="row mid frag"><span class="num red">3</span><div class="box red grow">Chạy C: chỉ ra dòng timestamp làm mất cache</div></div>
+<div class="row mid frag"><span class="num">4</span><div class="box alt grow">Sửa prompt trên giao diện, chạy lại, so sánh hai lần</div></div></div>
+<div class="chot">Mạng hoặc API lỗi thì chuyển sang <b>replay</b>, và nói rõ với người xem</div><aside class="notes">(5:00–8:00) Rời slide, mở ứng dụng. Mở sẵn app và log replay trước giờ trình bày.</aside></section>
+<section class="slide" data-title="Kết quả" data-part="3. Demo & kết quả (5–10')"><div class="secno">3</div><h1 class="t">Kết quả <span class="g">đo được</span></h1><svg class="brush"><use href="#brush"/></svg>
+<table class="t mt2" style="font-size:30px"><tr><th>Chỉ số</th><th>A · Tắt cache</th><th>B · Cache đúng</th><th>C · Phá cache</th></tr>
+<tr><td>Input thường (token)</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Cache write</td><td>…</td><td>…</td><td>…</td></tr>
+<tr><td>Cache read</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Hit rate</td><td>…</td><td>…</td><td>…</td></tr>
+<tr><td>Chi phí input</td><td>…</td><td>…</td><td>…</td></tr><tr><td>Tổng chi phí</td><td>…</td><td>…</td><td>…</td></tr>
+<tr><td>Số lượt · test</td><td>…</td><td>…</td><td>…</td></tr></table>
+<div class="chot">Số liệu từ <b>ít lần chạy</b>, chỉ mang tính minh hoạ</div><aside class="notes">(8:00–9:00) Điền số thật từ log trước khi trình bày. So theo từng lượt nếu số lượt khác nhau.</aside></section>
+<section class="slide" data-title="Bài học" data-part="3. Demo & kết quả (5–10')"><div class="secno">3</div><h1 class="t">Quy tắc <span class="g">rút ra</span></h1><svg class="brush"><use href="#brush"/></svg>
+<div class="grid2 mt2">
+<div class="box green"><h3 class="ck">Nên</h3><ul class="dots"><li>Giữ tools và system ổn định, đúng thứ tự</li><li>Lịch sử chỉ nối thêm</li><li>Đưa nội dung động xuống cuối</li><li>Theo dõi <code>cache_read_input_tokens</code></li></ul></div>
+<div class="box red"><h3 class="xx">Tránh</h3><ul class="dots"><li>Ngày giờ, ID ngẫu nhiên đổi mỗi request ở đầu prompt</li><li>Xáo thứ tự tool</li><li>Sửa tool output cũ mà không đo lại</li></ul></div></div>
+<div class="chot big">Cache hit là một <b>chỉ số chất lượng</b> của harness, cần đo và kiểm tra</div><aside class="notes">(9:00–9:40) Rút ra quy tắc thiết kế. Ba cấu hình chỉ kiểm chứng một phần; thứ tự tool và cắt lịch sử là quy tắc theo cơ chế prefix.</aside></section>
+<section class="slide" data-title="Hỏi đáp" data-part="3. Demo & kết quả (5–10')"><div class="secno">3</div><h1 class="t">Giới hạn &amp; <span class="g">bước tiếp theo</span></h1><svg class="brush"><use href="#brush"/></svg>
+<div class="row mt2"><div class="box grow"><h3>Giới hạn</h3><ul class="dots"><li>Ít task, ít lần chạy</li><li>Đơn giản hơn nhiều so với harness thật</li><li>Chỉ đo trên Claude API</li></ul></div>
+<div class="box alt grow"><h3>Hướng phát triển</h3><ul class="dots"><li>Thêm cấu hình: thứ tự tool, cắt lịch sử, TTL 1 giờ</li><li>Kiểm tra cache tự động trong CI</li></ul></div></div>
+<div class="chot big mt2">Cảm ơn! <b>Hỏi &amp; đáp</b></div><aside class="notes">(9:40–10:00) Cảm ơn và mời câu hỏi.</aside></section>
+
+
+
+</div><!-- /stage -->
+
+<div id="bar"></div><div id="pg"></div>
+<div id="help">← → chuyển · O tổng quan · N ghi chú · P presenter · F toàn màn hình</div>
+<div id="notes-ov"></div>
+<div id="lb"><img alt=""><div></div></div>
+
+<!-- Presenter view -->
+<div id="pv">
+  <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+    <div class="cur" id="pv-cur"></div>
+    <div class="nxt" id="pv-nxt"></div>
+    <div class="nt" id="pv-nt" style="flex:1"></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div><span class="clock" id="pv-timer">00:00</span> <span style="color:#888;font-size:22px" id="pv-clock"></span></div>
+    <div><button id="pv-prev">← Trước</button><button id="pv-next">Sau →</button><button id="pv-reset">⟲ Đồng hồ</button></div>
+    <div class="plan" id="pv-plan"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const stage = document.getElementById('stage');
+  const bar = document.getElementById('bar'), pg = document.getElementById('pg');
+  const notesOv = document.getElementById('notes-ov');
+  const isPresenter = new URLSearchParams(location.search).has('presenter');
+  const ch = 'BroadcastChannel' in window ? new BroadcastChannel('cacheharness') : null;
+  let cur = 0, frag = 0;
+
+  const fit = () => {
+    const s = Math.min(innerWidth / 1600, innerHeight / 900);
+    stage.style.transform = `scale(${s}) translate(-50%,-50%)`;
+    stage.style.transformOrigin = '0 0';
+    stage.style.left = '50%'; stage.style.top = '50%';
+    stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+    stage.style.transformOrigin = 'center center';
+  };
+  const frags = i => [...slides[i].querySelectorAll('.frag')];
+  // Nhóm theo data-f (cùng số = hiện cùng lúc); không có data-f → mỗi phần tử 1 bước theo thứ tự DOM
+  const keyOf = (el, k) => (el.dataset.f !== undefined ? +el.dataset.f : 1000 + k);
+  const stepKeys = i => [...new Set(frags(i).map(keyOf))].sort((a, b) => a - b);
+  const noteOf = i => (slides[i].querySelector('aside.notes')?.textContent || '').trim();
+
+  function show(i, f = 0, broadcast = true) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => s.classList.toggle('active', k === cur));
+    const fs = frags(cur), keys = stepKeys(cur); frag = f < 0 ? keys.length : Math.min(f, keys.length);
+    fs.forEach((el, k) => el.classList.toggle('on', keys.indexOf(keyOf(el, k)) < frag));
+    bar.style.width = ((cur + 1) / slides.length * 100) + '%';
+    pg.textContent = `${cur + 1} / ${slides.length}`;
+    notesOv.textContent = noteOf(cur);
+    if (!isPresenter) { try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {} }
+    if (broadcast && ch) ch.postMessage({ cur, frag });
+    if (isPresenter) renderPresenter();
+  }
+  const next = () => { if (frag < stepKeys(cur).length) show(cur, frag + 1); else show(cur + 1, 0); };
+  const prev = () => { if (frag > 0) show(cur, frag - 1); else show(cur - 1, -1); };
+
+  // overview
+  const toggleOverview = () => document.body.classList.toggle('overview');
+  slides.forEach((s, k) => s.addEventListener('click', () => {
+    if (document.body.classList.contains('overview')) { document.body.classList.remove('overview'); show(k, 0); }
+  }));
+
+
+  // ---- lightbox cho slide Bonus ----
+  const lb = document.getElementById('lb');
+  let lbList = [], lbIdx = 0;
+  const lbShow = k => { lbIdx = (k + lbList.length) % lbList.length; const c = lbList[lbIdx];
+    lb.querySelector('img').src = c.dataset.doc; lb.querySelector('div').textContent = `${lbIdx + 1}/${lbList.length} · ${c.dataset.cap}  ·  ← → chuyển · Esc đóng`; lb.classList.add('on'); };
+  document.querySelectorAll('.doc-card').forEach((c, k, all) => c.addEventListener('click', e => {
+    if (document.body.classList.contains('overview')) return;
+    e.stopPropagation(); lbList = [...all]; lbShow(k); }));
+  lb.addEventListener('click', () => lb.classList.remove('on'));
+  addEventListener('keydown', e => {
+    if (!lb.classList.contains('on')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.key === 'Escape') lb.classList.remove('on');
+    else if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) lbShow(lbIdx + 1);
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) lbShow(lbIdx - 1);
+  }, true);
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === 'Home') show(0); else if (k === 'End') show(slides.length - 1);
+    else if (k === 'o' || k === 'O' || k === 'Escape') toggleOverview();
+    else if (k === 'n' || k === 'N') notesOv.style.display = notesOv.style.display === 'block' ? 'none' : 'block';
+    else if (k === 'p' || k === 'P') window.open(location.pathname + '?presenter#' + (cur + 1), 'presenter', 'width=1200,height=760');
+    else if (k === 'f' || k === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else if (k === 'h' || k === 'H') { const h = document.getElementById('help'); h.style.display = h.style.display === 'none' ? '' : 'none'; }
+  });
+  let tx = null;
+  addEventListener('touchstart', e => tx = e.touches[0].clientX, { passive: true });
+  addEventListener('touchend', e => { if (tx === null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) d < 0 ? next() : prev(); tx = null; });
+
+  if (ch) ch.onmessage = ({ data }) => { if (typeof data.cur === 'number') show(data.cur, data.frag, false); };
+
+  // presenter
+  let t0 = Date.now();
+  function renderPresenter() {
+    const s = slides[cur];
+    document.getElementById('pv-cur').textContent = `▶ ${cur + 1}/${slides.length} · ${s.dataset.part || ''} · ${s.dataset.title || ''}` + (stepKeys(cur).length ? `  [${frag}/${stepKeys(cur).length}]` : '');
+    const n = slides[cur + 1];
+    document.getElementById('pv-nxt').textContent = n ? `Tiếp: ${n.dataset.title}` : 'Hết';
+    document.getElementById('pv-nt').textContent = noteOf(cur);
+    const parts = {}; slides.forEach((x, k) => { const p = x.dataset.part; parts[p] = parts[p] || []; parts[p].push(k + 1); });
+    document.getElementById('pv-plan').innerHTML = Object.entries(parts).map(([p, ks]) =>
+      (ks.includes(cur + 1) ? `<b>▸ ${p}</b>` : p) + ` <span style="opacity:.6">(slide ${ks[0]}–${ks[ks.length - 1]})</span>`).join('<br>');
+  }
+  if (isPresenter) {
+    document.body.classList.add('presenter');
+    document.getElementById('pv-prev').onclick = prev;
+    document.getElementById('pv-next').onclick = next;
+    document.getElementById('pv-reset').onclick = () => t0 = Date.now();
+    setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      document.getElementById('pv-timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      document.getElementById('pv-clock').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    }, 1000);
+  }
+
+  addEventListener('resize', fit); fit();
+  show((parseInt(location.hash.slice(1)) || 1) - 1, /[?&]all/.test(location.search) ? -1 : 0, false);
+})();
+</script>
+</body>
+</html>
