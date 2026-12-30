@@ -29,3 +29,4 @@ runs/
 logs/experiments/
 .DS_Store
 Thumbs.db
+logs/runs/

@@ -10,5 +10,9 @@
   "inventory_available_bug": {
     "workspace": "tasks/inventory_available_bug",
     "task": "Fix available_units so it returns stock minus reserved units, never less than zero."
+  },
+  "invoice_discount_bug": {
+    "workspace": "tasks/invoice_discount_bug",
+    "task": "Fix invoice_total so discount_percent is applied as a percentage of the subtotal before tax."
   }
 }

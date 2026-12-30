@@ -1,11 +1,12 @@
-"""Build cache-aware Anthropic requests independently from the agent loop."""
+"""Build Anthropic requests; the layout here is what the experiments vary."""
 
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+EPHEMERAL = {"type": "ephemeral"}
 
 
 def load_project_rules(workspace: Path) -> str:
@@ -14,44 +15,40 @@ def load_project_rules(workspace: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
+def user_message(blocks: list[dict[str, Any]], *, timestamp: str, timestamp_position: str) -> dict[str, Any]:
+    """Create a user turn. In "end" mode the timestamp is appended here and never rewritten."""
+    if timestamp_position == "end":
+        blocks = [*blocks, {"type": "text", "text": f"Current timestamp (UTC): {timestamp}"}]
+    return {"role": "user", "content": blocks}
+
+
 def build_request(
     *, model: str, max_tokens: int, system: str, tools: list[dict[str, Any]],
-    messages: list[dict[str, Any]], project_rules: str = "", cache: bool = True,
-    timestamp_position: str = "end", tool_order: str = "fixed",
-    timestamp: str | None = None,
+    messages: list[dict[str, Any]], run_id: str, timestamp: str,
+    project_rules: str = "", cache: bool = True,
 ) -> dict[str, Any]:
-    """Return an API request ordered from stable to changing context.
+    """Return one Messages API request (rendered as tools -> system -> messages).
 
-    Anthropic separates tools/system/messages in its API schema. Cache breakpoints
-    mark the end of stable tool and system prefixes; history and the latest user
-    content remain in messages and are appended by the caller.
+    run_id is part of the system block, so runs never share a cache entry.
+    There is no breakpoint on the tools: that prefix has no run_id and could be
+    reused by another run. A {timestamp} placeholder in the system prompt is
+    filled in on every request, so it invalidates everything after it each turn.
     """
-    request_tools = deepcopy(tools)
-    if tool_order == "reverse":
-        request_tools.reverse()
-    elif tool_order != "fixed":
-        raise ValueError("tool_order must be 'fixed' or 'reverse'")
-    if cache and request_tools:
-        request_tools[-1]["cache_control"] = {"type": "ephemeral"}
-
-    system_text = system
-    timestamp = timestamp or datetime.now(timezone.utc).isoformat()
-    if timestamp_position == "start":
-        system_text = f"Current timestamp (UTC): {timestamp}\n\n" + system_text
-    elif timestamp_position != "end":
-        raise ValueError("timestamp_position must be 'start' or 'end'")
+    text = system.replace("{timestamp}", timestamp) + f"\n\nrun_id: {run_id}"
     if project_rules.strip():
-        system_text += "\n\nProject rules (AGENTS.md):\n" + project_rules.strip()
-    if timestamp_position == "end":
-        system_text += f"\n\nCurrent timestamp (UTC): {timestamp}"
-    request_system: Any = system_text
+        text += "\n\nProject rules (AGENTS.md):\n" + project_rules.strip()
+    system_block: dict[str, Any] = {"type": "text", "text": text}
+    messages = deepcopy(messages)
     if cache:
-        request_system = [{"type": "text", "text": system_text, "cache_control": {"type": "ephemeral"}}]
-
+        system_block["cache_control"] = EPHEMERAL
+        messages[-1]["content"][-1]["cache_control"] = EPHEMERAL
     return {
         "model": model,
         "max_tokens": max_tokens,
-        "tools": request_tools,
-        "system": request_system,
-        "messages": deepcopy(messages),
+        # Thinking blocks are bound to an unchanged system prompt, which config C
+        # deliberately changes. Off for every config so the comparison stays fair.
+        "thinking": {"type": "disabled"},
+        "tools": deepcopy(tools),
+        "system": [system_block],
+        "messages": messages,
     }

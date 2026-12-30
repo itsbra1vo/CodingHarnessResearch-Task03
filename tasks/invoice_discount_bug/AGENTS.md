@@ -1,0 +1,27 @@
+# Invoice module guidance
+
+- Keep monetary calculations in `Decimal`; do not convert through binary floats.
+- Treat `discount_percent` as a percentage from 0 through 100, not as a currency amount.
+- Apply discounts to the subtotal before calculating tax.
+- Round the final payable total to two decimal places with `ROUND_HALF_UP`.
+- Preserve the public function names and parameter types used by the tests.
+- Reject invalid negative line amounts, invalid rates, and discounts outside the supported range.
+- Keep calculations deterministic and avoid adding third-party packages.
+- Inspect the existing tests before changing behavior.
+- Do not edit `test_*.py` files; they are the behavioral contract and the edit tool rejects them.
+- Keep input validation close to the calculation that owns the rule.
+- Avoid changing unrelated formatting or public interfaces.
+- Use the repository's existing Decimal conversion and rounding helpers where available.
+- The task workspace is intentionally small: `invoice.py` owns invoice rules, `money.py` owns conversion and rounding, and `test_invoice.py` is the behavioral contract.
+- `invoice_total` accepts line amounts, a discount percentage, and a fractional tax rate, then returns one `Decimal` payable amount.
+- A tax rate such as `"0.08"` means eight percent; it is not the whole-number percentage `8`.
+- Sum line amounts before applying the invoice-level discount; do not discount each line with separate rounding.
+- Compute the discount amount from the subtotal and percentage, then calculate tax from the discounted subtotal.
+- Do not round the subtotal, discount amount, or tax intermediate unless the existing public contract requires it; round the final payable amount with `round_money`.
+- An empty list of line amounts has a zero subtotal and should remain valid unless the existing validation contract says otherwise.
+- Validate the supported input types and all domain ranges before returning a result; do not silently clamp invalid values.
+- Keep error messages stable enough for tests that match the field name, and retain `ValueError` for out-of-range discount and tax inputs.
+- Preserve the caller's line list and its values; calculation must not mutate inputs.
+- The tests cover the base calculation, zero/full discount, tax ordering, half-cent rounding, and invalid percentage boundaries in `test_invoice.py`.
+- Run the task tests from this workspace with `python -m pytest -q`; the repository-wide harness tests are outside the task workspace.
+- The coding agent receives the source snapshot, these rules, and the declared tools as stable context; the current task and tool responses arrive separately.
